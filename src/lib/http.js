@@ -1,0 +1,141 @@
+import { db } from "@/db";
+import { getMongoDb } from "@/db/query";
+import { auditLogs, notifications, settings } from "@/db/schema";
+import { eq } from "@/db/query";
+
+export class ApiError extends Error {
+  constructor(message, status = 400, extra = {}) {
+    super(message);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+
+export const ok = (data = {}, status = 200) => Response.json(data, { status });
+export const fail = (message, status = 400, extra = {}) => Response.json({ error: message, ...extra }, { status });
+
+export function handle(fn) {
+  return async (req, ctx) => {
+    try {
+      requireCsrf(req);
+      return await fn(req, ctx);
+    } catch (e) {
+      if (e instanceof ApiError) return fail(e.message, e.status, e.extra);
+      console.error("[api]", e);
+      return fail("Something went wrong. Please try again.", 500);
+    }
+  };
+}
+
+export async function readBody(req) {
+  try {
+    return await req.json();
+  } catch {
+    throw new ApiError("Invalid request body");
+  }
+}
+
+export function clientIp(req) {
+  return (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+}
+
+export async function rateLimit(key, limit, windowMs) {
+  const now = Date.now();
+  const collection = (await getMongoDb()).collection("security_rate_limits");
+  const bucket = await collection.findOneAndUpdate(
+    { _id: key, expiresAt: { $gt: new Date(now) } },
+    { $inc: { count: 1 } },
+    { returnDocument: "after" }
+  );
+  let count = bucket?.count || 0;
+  if (!bucket) {
+    const reset = await collection.findOneAndUpdate(
+      { _id: key },
+      { $set: { count: 1, expiresAt: new Date(now + windowMs) } },
+      { upsert: true, returnDocument: "after" }
+    );
+    count = reset?.count || 1;
+  }
+  if (count > limit) {
+    const retryAfter = Math.max(1, Math.ceil((new Date(bucket?.expiresAt || now + windowMs).getTime() - now) / 1000));
+    throw new ApiError(`Too many requests. Please try again in ${retryAfter} seconds.`, 429, { retryAfter });
+  }
+}
+
+export function requireAuth(session, roles) {
+  if (!session) throw new ApiError("Please sign in to continue.", 401);
+  if (roles && !roles.includes(session.role)) throw new ApiError("You do not have access to this resource.", 403);
+  return session;
+}
+
+export function requireCsrf(req) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
+  const origin = req.headers.get("origin");
+  const host = req.headers.get("host");
+  const trusted = (process.env.TRUSTED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (origin && host && new URL(origin).host !== host && !trusted.includes(origin)) throw new ApiError("Cross-site request blocked.", 403);
+  const cookie = req.cookies?.get("dl_csrf")?.value;
+  const header = req.headers.get("x-csrf-token");
+  if (cookie && header && cookie === header) return;
+  if (req.nextUrl?.pathname?.includes("/auth/")) return;
+  throw new ApiError("Security token missing or expired. Refresh and try again.", 403);
+}
+
+export async function audit(session, action, entityType = "", entityId = "", meta = null) {
+  try {
+    await db.insert(auditLogs).values({
+      adminId: session?.uid ?? null,
+      adminName: session?.name || "System",
+      action,
+      entityType,
+      entityId: String(entityId),
+      meta,
+    });
+  } catch (e) {
+    console.error("audit failed", e);
+  }
+}
+
+export async function notify(rows) {
+  try {
+    const list = Array.isArray(rows) ? rows : [rows];
+    await db.insert(notifications).values(list);
+    // FCM push dispatch hook — enabled when FCM_SERVER_KEY is configured.
+    const { dispatchPush } = await import("./push");
+    dispatchPush(list).catch(() => {});
+  } catch (e) {
+    console.error("notify failed", e);
+  }
+}
+
+export async function getSetting(key, fallback) {
+  const [row] = await db.select().from(settings).where(eq(settings.key, key));
+  if (!row) return fallback;
+  try {
+    return JSON.parse(row.value);
+  } catch {
+    return fallback;
+  }
+}
+
+export async function setSetting(key, value) {
+  const v = JSON.stringify(value);
+  await db
+    .insert(settings)
+    .values({ key, value: v, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: settings.key, set: { value: v, updatedAt: new Date() } });
+}
+
+export function str(v, { min = 0, max = 500, label = "Field" } = {}) {
+  const s = String(v ?? "").trim();
+  if (s.length < min) throw new ApiError(`${label} is required.`);
+  if (s.length > max) throw new ApiError(`${label} is too long.`);
+  return s.replace(/</g, "‹").replace(/>/g, "›"); // basic XSS hardening for stored text
+}
+
+export function num(v, { min = 0, max = 1e9, label = "Value", def = 0 } = {}) {
+  const n = Number(v);
+  if (v === "" || v == null || isNaN(n)) return def;
+  if (n < min || n > max) throw new ApiError(`${label} must be between ${min} and ${max}.`);
+  return Math.round(n);
+}

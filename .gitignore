@@ -1,0 +1,76 @@
+# Dependencies and generated application output
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.turbo/
+.vercel/
+*.tsbuildinfo
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+
+# Local credentials and private keys
+.aws/
+.npmrc
+*.p8
+*.jks
+*.keystore
+service-account*.json
+*-firebase-adminsdk-*.json
+credentials.json
+*.bundle
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+*.swp
+*.swo
+*~
+*.bak
+*.backup
+*.old
+*.orig
+*.save
+*.rej
+.cache/
+
+# Operating system and IDE files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+.vs/
+
+# Local databases, dumps, and uploads
+*.sqlite
+*.sqlite3
+*.db
+*.mdb
+*.dump
+*.bson
+*.wt
+*.journal
+/uploads/
+
+# Local agent tooling and downloaded audit material
+.agents/
+.codex/
+security-audit-skill-main/
+
+# Generated Next.js declarations and local skill metadata
+next-env.d.ts
+skills-lock.json

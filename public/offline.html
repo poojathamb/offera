@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#FFFFFF">
+    <title>You're offline · OfferA</title>
+    <style>
+      :root { color-scheme: light; font-family: Manrope, Inter, system-ui, sans-serif; color: #142033; background: #fff; }
+      * { box-sizing: border-box; }
+      body { min-height: 100dvh; margin: 0; display: grid; place-items: center; padding: 24px; }
+      main { width: min(100%, 440px); }
+      .mark { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 16px; background: #2458d3; color: #fff; font-size: 22px; font-weight: 800; }
+      h1 { margin: 28px 0 10px; font-size: clamp(28px, 8vw, 38px); line-height: 1.1; letter-spacing: -.04em; }
+      p { color: #59677d; font-size: 16px; line-height: 1.55; }
+      button { min-height: 48px; margin-top: 16px; padding: 0 22px; border: 0; border-radius: 999px; background: #2458d3; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #142033; outline-offset: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true">A</div>
+      <h1>Let’s get you back to the city.</h1>
+      <p>OfferA needs a connection to load current offers. Reconnect and try again; your account and claims are never stored for offline access on this device.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+export { db, getMongoDb } from "./query";
