@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { db } from "@/db";
 import { offers, merchants, claims } from "@/db/schema";
 import { and, eq, desc, ilike, or, gte, lte, sql } from "@/db/query";
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function newClaimId() {
   let s = "";
-  for (let i = 0; i < 6; i++) s += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  for (let i = 0; i < 8; i++) s += ALPHABET[randomInt(ALPHABET.length)];
   return `DL-${s}`;
 }
 

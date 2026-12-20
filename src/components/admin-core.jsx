@@ -1,4 +1,7 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
 import Link from "next/link";
 import { useState } from "react";
 import { BadgeCheck, Eye, Star, StarOff, ShieldAlert, Download, Store, Ticket, Users, Ban, RotateCcw, CalendarClock, Pencil } from "lucide-react";
@@ -61,8 +64,7 @@ export function MerchantsSection() {
                     <p className="text-[11px] font-semibold text-muted">{m.ownerName}</p>
                   </button>
                   <Link className="mt-1 block text-xs font-bold text-primary hover:underline" href={`/admin/merchants/${m.id}`}>
-                    {m.visits} estimated visits · View profile
-                  </Link>
+                    {m.visits}{" "}<Localized text={" estimated visits · View profile"} /></Link>
                 </td>
                 <td className="table-td text-[11.5px] text-muted">{m.email}<br />+91 {m.phone}</td>
                 <td className="table-td text-muted">{m.cityName} · {m.catName}</td>
@@ -73,17 +75,17 @@ export function MerchantsSection() {
                   <div className="flex flex-wrap gap-1.5">
                     {(m.status === "PENDING" || m.status === "REJECTED") && (
                       <>
-                        <button disabled={busyId === m.id} onClick={() => run("merchants", m.id, { action: "approve" }, `${m.businessName} verified ✅`)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100">Verify</button>
-                        <button disabled={busyId === m.id} onClick={() => { setReject(m); setReason(""); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-rose-50 px-3 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100">Reject</button>
+                        <button disabled={busyId === m.id} onClick={() => run("merchants", m.id, { action: "approve" }, `${m.businessName} verified ✅`)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100"><Localized text={"Verify"} /></button>
+                        <button disabled={busyId === m.id} onClick={() => { setReject(m); setReason(""); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-rose-50 px-3 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100">{<Localized text={"Reject"} />}</button>
                       </>
                     )}
                     {m.status === "APPROVED" && (
-                      <button disabled={busyId === m.id} onClick={() => run("merchants", m.id, { action: "suspend" }, `${m.businessName} suspended.`)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-slate-100 px-3 text-[11px] font-extrabold text-slate-600 hover:bg-slate-200"><Ban size={11} className="mr-1 inline" />Suspend</button>
+                      <button disabled={busyId === m.id} onClick={() => run("merchants", m.id, { action: "suspend" }, `${m.businessName} suspended.`)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-slate-100 px-3 text-[11px] font-extrabold text-slate-600 hover:bg-slate-200"><Ban size={11} className="mr-1 inline" /><Localized text={"Suspend"} /></button>
                     )}
                     {m.status === "SUSPENDED" && (
-                      <button disabled={busyId === m.id} onClick={() => run("merchants", m.id, { action: "restore" }, `${m.businessName} restored.`)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-primary-soft px-3 text-[11px] font-extrabold text-primary"><RotateCcw size={11} className="mr-1 inline" />Restore</button>
+                      <button disabled={busyId === m.id} onClick={() => run("merchants", m.id, { action: "restore" }, `${m.businessName} restored.`)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-primary-soft px-3 text-[11px] font-extrabold text-primary"><RotateCcw size={11} className="mr-1 inline" /><Localized text={"Restore"} /></button>
                     )}
-                    <button onClick={() => setView(m)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-paper px-3 text-[11px] font-extrabold text-muted hover:text-primary"><Eye size={11} className="mr-1 inline" />View</button>
+                    <button onClick={() => setView(m)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-paper px-3 text-[11px] font-extrabold text-muted hover:text-primary"><Eye size={11} className="mr-1 inline" /><Localized text={"View"} /></button>
                   </div>
                 </td>
               </tr>
@@ -97,12 +99,12 @@ export function MerchantsSection() {
           <div className="p-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={view.coverUrl} alt="" className="h-40 w-full rounded-2xl object-cover" />
-            <Link href={`/admin/merchants/${view.id}`} className="btn-outline btn-sm mt-4">Visit history & edit profile</Link>
+            <Link href={`/admin/merchants/${view.id}`} className="btn-outline btn-sm mt-4"><Localized text={"Visit history & edit profile"} /></Link>
             <div className="mt-4 grid gap-2 text-[13px] font-semibold text-muted sm:grid-cols-2">
-              <p><span className="font-extrabold text-ink">Owner:</span> {view.ownerName}</p>
-              <p><span className="font-extrabold text-ink">Contact:</span> +91 {view.phone} · {view.email}</p>
-              <p><span className="font-extrabold text-ink">Location:</span> {view.cityName} · {view.catName}</p>
-              <p><span className="font-extrabold text-ink">Joined:</span> {fmtDate(view.createdAt)}</p>
+              <p><span className="font-extrabold text-ink"><Localized text={"Owner:"} /></span> {view.ownerName}</p>
+              <p><span className="font-extrabold text-ink"><Localized text={"Contact:"} /></span> +91 {view.phone} · {view.email}</p>
+              <p><span className="font-extrabold text-ink"><Localized text={"Location:"} /></span> {view.cityName} · {view.catName}</p>
+              <p><span className="font-extrabold text-ink"><Localized text={"Joined:"} /></span> {fmtDate(view.createdAt)}</p>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-muted">{view.description}</p>
             <p className="mt-2 text-[12px] font-semibold text-muted">📍 {view.address}</p>
@@ -114,12 +116,12 @@ export function MerchantsSection() {
       <Modal open={!!reject} onClose={() => setReject(null)} title="Reject verification">
         <div className="space-y-4 p-5">
           <Field label="Reason (sent to merchant)">
-            <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Business address could not be verified." />
+            <LocalizedElement as="textarea" className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Business address could not be verified." />
           </Field>
           <button className="btn-danger h-11 w-full rounded-full" onClick={async () => {
             const okDone = await run("merchants", reject.id, { action: "reject", reason: reason || "Details could not be verified" }, "Merchant rejected and notified.");
             if (okDone) setReject(null);
-          }}>Reject merchant</button>
+          }}><Localized text={"Reject merchant"} /></button>
         </div>
       </Modal>
     </div>
@@ -193,32 +195,32 @@ export function OffersSection() {
                     {o.featured && <span className="pill border-primary/20 bg-primary-soft text-primary">★ #{o.featuredOrder}{o.featuredUntil ? ` until ${fmtDate(o.featuredUntil, { day: "numeric", month: "short" })}` : ""}</span>}
                   </div>
                   <p className="mt-1.5 line-clamp-1 cursor-pointer text-[14px] font-bold text-ink hover:text-primary" onClick={() => setPreview(o)}>{o.title}</p>
-                  <p className="text-[11.5px] font-semibold text-muted">{o.merchant.businessName} ({o.merchant.plan}) · {o.city.name} · {fmtDate(o.startsAt, { day: "numeric", month: "short" })} – {fmtDate(o.expiresAt)} · {o.claimCount} claims</p>
+                  <p className="text-[11.5px] font-semibold text-muted">{o.merchant.businessName} ({o.merchant.plan}) · {o.city.name} · {fmtDate(o.startsAt, { day: "numeric", month: "short" })} – {fmtDate(o.expiresAt)} · {o.claimCount}{" "}<Localized text={" claims"} /></p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-1.5">
-                  <button onClick={() => setPreview(o)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-paper px-3 text-[11px] font-extrabold text-muted hover:text-primary"><Eye size={11} className="mr-1 inline" />Preview</button>
+                  <button onClick={() => setPreview(o)} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-paper px-3 text-[11px] font-extrabold text-muted hover:text-primary"><Eye size={11} className="mr-1 inline" /><Localized text={"Preview"} /></button>
                   {o.status !== "APPROVED" && !expired && (
-                    <button disabled={busyId === o.id} onClick={() => run("offers", o.id, { action: "approve" }, "Approved & live ✅")} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100">Approve</button>
+                    <button disabled={busyId === o.id} onClick={() => run("offers", o.id, { action: "approve" }, "Approved & live ✅")} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100">{<Localized text={"Approve"} />}</button>
                   )}
                   {o.status !== "REJECTED" && (
-                    <button disabled={busyId === o.id} onClick={() => { setReasonModal({ offer: o, action: "reject" }); setReason(""); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-rose-50 px-3 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100">Reject</button>
+                    <button disabled={busyId === o.id} onClick={() => { setReasonModal({ offer: o, action: "reject" }); setReason(""); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-rose-50 px-3 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100">{<Localized text={"Reject"} />}</button>
                   )}
                   {o.status === "APPROVED" && !expired && (o.featured ? (
-                    <button disabled={busyId === o.id} onClick={() => run("offers", o.id, { action: "unfeature" }, "Removed from featured.")} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-primary-soft px-3 text-[11px] font-extrabold text-primary"><StarOff size={11} className="mr-1 inline" />Unfeature</button>
+                    <button disabled={busyId === o.id} onClick={() => run("offers", o.id, { action: "unfeature" }, "Removed from featured.")} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-primary-soft px-3 text-[11px] font-extrabold text-primary"><StarOff size={11} className="mr-1 inline" /><Localized text={"Unfeature"} /></button>
                   ) : (
-                    <button disabled={busyId === o.id} onClick={() => { setFeature(o); setFOrder(9); setFUntil(""); setCanForce(false); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-primary-soft px-3 text-[11px] font-extrabold text-primary"><Star size={11} className="mr-1 inline" />Feature</button>
+                    <button disabled={busyId === o.id} onClick={() => { setFeature(o); setFOrder(9); setFUntil(""); setCanForce(false); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-primary-soft px-3 text-[11px] font-extrabold text-primary"><Star size={11} className="mr-1 inline" /><Localized text={"Feature"} /></button>
                   ))}
                   {o.status === "APPROVED" && !expired && (
-                    <button disabled={busyId === o.id} onClick={() => { setReasonModal({ offer: o, action: "disable" }); setReason(""); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-slate-100 px-3 text-[11px] font-extrabold text-slate-600 hover:bg-slate-200">Disable</button>
+                    <button disabled={busyId === o.id} onClick={() => { setReasonModal({ offer: o, action: "disable" }); setReason(""); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-slate-100 px-3 text-[11px] font-extrabold text-slate-600 hover:bg-slate-200"><Localized text={"Disable"} /></button>
                   )}
                   {!expired && (
-                    <button disabled={busyId === o.id} onClick={() => run("offers", o.id, { action: "expire" }, "Offer expired & removed from customer app.")} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-slate-100 px-3 text-[11px] font-extrabold text-slate-600 hover:bg-slate-200" title="Remove expired/dead offer"><CalendarClock size={11} className="mr-1 inline" />Expire</button>
+                    <LocalizedElement as="button" disabled={busyId === o.id} onClick={() => run("offers", o.id, { action: "expire" }, "Offer expired & removed from customer app.")} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-slate-100 px-3 text-[11px] font-extrabold text-slate-600 hover:bg-slate-200" title="Remove expired/dead offer"><CalendarClock size={11} className="mr-1 inline" /><Localized text={"Expire"} /></LocalizedElement>
                   )}
-                  <button onClick={() => { setEdit(o); setEditF({ title: o.title, description: o.description, expiresAt: new Date(o.expiresAt).toISOString().slice(0, 10) }); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-paper px-3 text-[11px] font-extrabold text-muted hover:text-primary"><Pencil size={11} className="mr-1 inline" />Edit</button>
+                  <button onClick={() => { setEdit(o); setEditF({ title: o.title, description: o.description, expiresAt: new Date(o.expiresAt).toISOString().slice(0, 10) }); }} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-paper px-3 text-[11px] font-extrabold text-muted hover:text-primary"><Pencil size={11} className="mr-1 inline" />{<Localized text={"Edit"} />}</button>
                 </div>
               </div>
               {o.rejectionReason && o.status !== "APPROVED" && (
-                <p className="mt-2.5 rounded-xl bg-rose-50/70 px-3.5 py-2 text-[11.5px] font-bold text-rose-600">Reason: {o.rejectionReason}</p>
+                <p className="mt-2.5 rounded-xl bg-rose-50/70 px-3.5 py-2 text-[11.5px] font-bold text-rose-600"><Localized text={"Reason: "} />{" "}{o.rejectionReason}</p>
               )}
             </div>
           );
@@ -235,27 +237,27 @@ export function OffersSection() {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill status={preview.status} />
                 <DiscountBadge offer={preview} />
-                <span className="pill border-line bg-paper text-muted">{preview.category.name}</span>
+                <span className="pill border-line bg-paper text-muted"><Localized text={preview.category.name} /></span>
               </div>
               <h3 className="mt-3 text-[19px] font-extrabold text-ink">{preview.title}</h3>
               <p className="mt-1 text-[12.5px] font-bold text-muted">{preview.merchant.businessName} · {preview.merchant.address}</p>
               <p className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-muted">{preview.description}</p>
               <div className="mt-4 rounded-2xl bg-paper p-4">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted">Terms</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted"><Localized text={"Terms"} /></p>
                 <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[12.5px] font-semibold text-muted">
                   {(preview.terms || "").split("\n").filter(Boolean).map((t, i) => <li key={i}>{t}</li>)}
                 </ul>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2 text-[12.5px] font-semibold text-muted sm:grid-cols-4">
-                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70">Starts</span>{fmtDate(preview.startsAt)}</p>
-                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70">Expires</span>{fmtDate(preview.expiresAt)}</p>
-                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70">Max claims</span>{preview.maxClaims || "Unlimited"}</p>
-                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70">Per phone</span>{preview.maxPerPhone}</p>
+                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70"><Localized text={"Starts"} /></span>{fmtDate(preview.startsAt)}</p>
+                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70">{<Localized text={"Expires"} />}</span>{fmtDate(preview.expiresAt)}</p>
+                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70"><Localized text={"Max claims"} /></span>{preview.maxClaims || <Localized text={"Unlimited"} />}</p>
+                <p><span className="block text-[10.5px] font-extrabold uppercase text-muted/70"><Localized text={"Per phone"} /></span>{preview.maxPerPhone}</p>
               </div>
               {preview.status === "PENDING_REVIEW" && (
                 <div className="mt-5 flex gap-2.5">
-                  <button className="btn-primary flex-1" onClick={async () => { const d = await run("offers", preview.id, { action: "approve" }, "Approved & live ✅"); if (d) setPreview(null); }}>Approve offer</button>
-                  <button className="btn-danger h-11 flex-1 rounded-full" onClick={() => { setReasonModal({ offer: preview, action: "reject" }); setReason(""); setPreview(null); }}>Reject</button>
+                  <button className="btn-primary flex-1" onClick={async () => { const d = await run("offers", preview.id, { action: "approve" }, "Approved & live ✅"); if (d) setPreview(null); }}><Localized text={"Approve offer"} /></button>
+                  <button className="btn-danger h-11 flex-1 rounded-full" onClick={() => { setReasonModal({ offer: preview, action: "reject" }); setReason(""); setPreview(null); }}>{<Localized text={"Reject"} />}</button>
                 </div>
               )}
             </div>
@@ -268,9 +270,9 @@ export function OffersSection() {
         <div className="space-y-4 p-5">
           <p className="text-[13px] font-bold text-ink">{reasonModal?.offer.title}</p>
           <Field label="Reason (shared with merchant)">
-            <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Discount appears misleading — clarify exclusions and resubmit." maxLength={300} />
+            <LocalizedElement as="textarea" className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Discount appears misleading — clarify exclusions and resubmit." maxLength={300} />
           </Field>
-          <button className="btn-danger h-11 w-full rounded-full" onClick={submitReason}>{reasonModal?.action === "reject" ? "Reject offer" : "Disable offer"}</button>
+          <button className="btn-danger h-11 w-full rounded-full" onClick={submitReason}>{reasonModal?.action === "reject" ? <Localized text={"Reject offer"} /> : <Localized text={"Disable offer"} />}</button>
         </div>
       </Modal>
 
@@ -278,7 +280,7 @@ export function OffersSection() {
       <Modal open={!!feature} onClose={() => { setFeature(null); setCanForce(false); }} title="Feature on homepage carousel">
         <div className="space-y-4 p-5">
           <p className="text-[13px] font-bold text-ink">{feature?.title}</p>
-          <p className="text-[12px] font-semibold text-muted">Merchant plan: <span className="font-extrabold text-primary">{feature?.merchant.plan}</span> — Growth & Premium are featured-eligible.</p>
+          <p className="text-[12px] font-semibold text-muted"><Localized text={"Merchant plan: "} />{" "}<span className="font-extrabold text-primary">{feature?.merchant.plan}</span>{" "}<Localized text={" — Growth & Premium are featured-eligible."} /></p>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Carousel position" hint="1 shows first">
               <input className="input" type="number" min={1} max={20} value={fOrder} onChange={(e) => setFOrder(e.target.value)} />
@@ -287,11 +289,9 @@ export function OffersSection() {
               <input className="input" type="date" value={fUntil} onChange={(e) => setFUntil(e.target.value)} />
             </Field>
           </div>
-          <button className="btn-primary w-full" onClick={() => doFeature(false)}><Star size={14} /> Feature offer</button>
+          <button className="btn-primary w-full" onClick={() => doFeature(false)}><Star size={14} />{" "}<Localized text={" Feature offer"} /></button>
           {canForce && (
-            <button className="btn-outline w-full border-blue-300 text-blue-700" onClick={() => doFeature(true)}>
-              Override plan restriction & feature anyway
-            </button>
+            <button className="btn-outline w-full border-blue-300 text-blue-700" onClick={() => doFeature(true)}><Localized text={"Override plan restriction & feature anyway"} /></button>
           )}
         </div>
       </Modal>
@@ -302,7 +302,7 @@ export function OffersSection() {
           <Field label="Title"><input className="input" value={editF.title || ""} onChange={(e) => setEditF({ ...editF, title: e.target.value })} /></Field>
           <Field label="Description"><textarea className="input" rows={3} value={editF.description || ""} onChange={(e) => setEditF({ ...editF, description: e.target.value })} /></Field>
           <Field label="Expiry date"><input className="input" type="date" value={editF.expiresAt || ""} onChange={(e) => setEditF({ ...editF, expiresAt: e.target.value })} /></Field>
-          <button className="btn-primary w-full" onClick={saveEdit}>Save changes</button>
+          <button className="btn-primary w-full" onClick={saveEdit}>{<Localized text={"Save changes"} />}</button>
         </div>
       </Modal>
     </div>
@@ -328,13 +328,13 @@ export function ClaimsSection() {
         <button className="btn-outline btn-sm" disabled={!rows.length} onClick={() => {
           downloadCSV("dealora-all-claims.csv", rows.map((c) => ({ ClaimID: c.claimId, Customer: c.customerName, Phone: c.customerPhone, Business: c.businessName, Offer: c.offerTitle, Status: c.status, ClaimedAt: fmtDateTime(c.claimedAt) })));
           toast("All claims exported.");
-        }}><Download size={13} /> Export CSV</button>
+        }}><Download size={13} />{<Localized text={"Export CSV"} />}</button>
       </DashHead>
       <div className="flex flex-wrap items-center gap-2.5">
         <Chips value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={["ALL", "PENDING", "REDEEMED", "REJECTED", "EXPIRED"].map((v) => ({ v, label: v === "ALL" ? "All" : v[0] + v.slice(1).toLowerCase() }))} />
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search claim, customer, business…" className="w-full sm:w-72" />
-        <input type="date" className="input h-10 w-auto text-[12px] font-bold" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
-        <input type="date" className="input h-10 w-auto text-[12px] font-bold" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
+        <LocalizedElement as="input" type="date" className="input h-10 w-auto text-[12px] font-bold" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
+        <LocalizedElement as="input" type="date" className="input h-10 w-auto text-[12px] font-bold" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
       </div>
       <div className="mt-4">
         {loading && !data ? <Busy /> : rows.length === 0 ? <EmptyState icon={Ticket} title="No claims found" /> : (
@@ -344,7 +344,7 @@ export function ClaimsSection() {
                 <tr key={c.id} className="hover:bg-paper/60">
                   <td className="table-td font-mono text-[11.5px] font-extrabold text-primary">{c.claimId}</td>
                   <td className="table-td font-bold">{c.customerName}</td>
-                  <td className="table-td text-muted">{c.customerPhone.startsWith("deleted-") ? "anonymised" : `+91 ${c.customerPhone}`}</td>
+                  <td className="table-td text-muted">{c.customerPhone.startsWith("deleted-") ? <Localized text={"anonymised"} /> : `+91 ${c.customerPhone}`}</td>
                   <td className="table-td">{c.businessName}</td>
                   <td className="table-td max-w-[200px]"><span className="line-clamp-1 text-muted">{c.offerTitle}</span></td>
                   <td className="table-td whitespace-nowrap text-muted">{fmtDateTime(c.claimedAt)}</td>
@@ -407,7 +407,7 @@ export function FraudSection() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rosex"><ShieldAlert size={17} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-extrabold text-ink">{f.name} <span className="font-mono text-[12px] font-bold text-muted">+91 {f.phone}</span></p>
-                  <p className="text-[11.5px] font-semibold text-muted">{f.total} total claims · {f.rejected} rejected</p>
+                  <p className="text-[11.5px] font-semibold text-muted">{f.total}{" "}<Localized text={" total claims · "} />{" "}{f.rejected}{" "}<Localized text={" rejected"} /></p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {f.reasons.map((r) => <span key={r} className="pill border-rose-200 bg-rose-50 text-rose-600">{r}</span>)}

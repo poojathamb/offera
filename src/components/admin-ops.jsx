@@ -1,4 +1,8 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
+
 import { useState } from "react";
 import { Plus, Megaphone, Download, Save, UserCog, ScrollText, MapPin, Sparkles, LockKeyhole } from "lucide-react";
 import { api, useFetch, downloadCSV, useAuth } from "@/lib/client";
@@ -56,7 +60,7 @@ export function TaxonomySection() {
     <div>
       <DashHead title="Categories & Cities" sub="Shape the marketplace taxonomy for every city">
         <button className="btn-primary btn-sm" onClick={() => openAdd(tab === "categories" ? "category" : tab === "cities" ? "city" : "area")}>
-          <Plus size={13} /> Add {tab === "categories" ? "category" : tab === "cities" ? "city" : "area"}
+          <Plus size={13} />{" "}<Localized text={" Add "} />{" "}{tab === "categories" ? <Localized text={"category"} /> : tab === "cities" ? <Localized text={"city"} /> : <Localized text={"area"} />}
         </button>
       </DashHead>
       <Chips value={tab} onChange={setTab} options={[{ v: "categories", label: "Categories" }, { v: "cities", label: "Cities" }, { v: "areas", label: "Areas" }]} />
@@ -91,7 +95,7 @@ export function TaxonomySection() {
         {tab === "areas" && (
           <div>
             <select className="input mb-3 w-auto" value={areaCity} onChange={(e) => setAreaCity(e.target.value)}>
-              <option value="">All cities</option>
+              <option value=""><Localized text={"All cities"} /></option>
               {(cities.data?.cities || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             {areas.loading && !areas.data ? <Busy /> : (
@@ -136,12 +140,12 @@ export function TaxonomySection() {
           {add === "area" && (
             <Field label="City">
               <select className="input" value={f.cityId || ""} onChange={(e) => setF({ ...f, cityId: e.target.value })}>
-                <option value="">Select city…</option>
+                <option value=""><Localized text={"Select city…"} /></option>
                 {(cities.data?.cities || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
           )}
-          <button className="btn-primary w-full" onClick={save} disabled={busy}>{busy ? "Saving…" : "Add"}</button>
+          <button className="btn-primary w-full" onClick={save} disabled={busy}>{busy ? <Localized text={"Saving…"} /> : <Localized text={"Add"} />}</button>
         </div>
       </Modal>
     </div>
@@ -175,31 +179,31 @@ export function NotificationsSection() {
       <DashHead title="Notification Management" sub="Targeted broadcasts — never spam every customer with every offer" />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card space-y-4 p-5">
-          <p className="flex items-center gap-2 text-[14px] font-extrabold text-ink"><Megaphone size={15} className="text-primary" /> Compose broadcast</p>
+          <p className="flex items-center gap-2 text-[14px] font-extrabold text-ink"><Megaphone size={15} className="text-primary" />{" "}<Localized text={" Compose broadcast"} /></p>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Audience">
               <select className="input" value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })}>
-                <option value="CUSTOMERS">Customers</option>
-                <option value="MERCHANTS">All verified merchants</option>
-                <option value="ADMINS">Admin team</option>
+                <option value="CUSTOMERS"><Localized text={"Customers"} /></option>
+                <option value="MERCHANTS"><Localized text={"All verified merchants"} /></option>
+                <option value="ADMINS"><Localized text={"Admin team"} /></option>
               </select>
             </Field>
             {f.audience === "CUSTOMERS" && (
               <Field label="City">
                 <select className="input" value={f.cityId} onChange={(e) => setF({ ...f, cityId: e.target.value })}>
-                  <option value="">All cities</option>
+                  <option value=""><Localized text={"All cities"} /></option>
                   {(cities.data?.cities || []).filter((c) => c.active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </Field>
             )}
           </div>
-          <Field label="Title"><input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Diwali Dhamaka week is live 🪔" maxLength={90} /></Field>
-          <Field label="Message"><textarea className="input" rows={3} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Short, useful, and specific to this audience…" maxLength={300} /></Field>
-          <button className="btn-primary w-full" onClick={send} disabled={busy}>{busy ? "Sending…" : "Send broadcast"}</button>
-          <p className="text-[11px] leading-relaxed text-muted">Delivered to in-app notification centres instantly. FCM push dispatch activates when FCM_SERVER_KEY is configured; customers must opt in.</p>
+          <Field label="Title"><LocalizedElement as="input" className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Diwali Dhamaka week is live 🪔" maxLength={90} /></Field>
+          <Field label="Message"><LocalizedElement as="textarea" className="input" rows={3} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Short, useful, and specific to this audience…" maxLength={300} /></Field>
+          <button className="btn-primary w-full" onClick={send} disabled={busy}>{busy ? <Localized text={"Sending…"} /> : <Localized text={"Send broadcast"} />}</button>
+          <p className="text-[11px] leading-relaxed text-muted"><Localized text={"Delivered to in-app notification centres instantly. FCM push dispatch activates when FCM_SERVER_KEY is configured; customers must opt in."} /></p>
         </div>
         <div className="card p-5">
-          <p className="text-[14px] font-extrabold text-ink">Recent admin notifications</p>
+          <p className="text-[14px] font-extrabold text-ink"><Localized text={"Recent admin notifications"} /></p>
           <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto">
             {(recent.data?.notifications || []).map((n) => (
               <div key={n.id} className="rounded-xl bg-paper p-3.5">
@@ -208,7 +212,7 @@ export function NotificationsSection() {
                 <p className="mt-1 text-[10px] font-extrabold uppercase tracking-wide text-muted/70">{fmtDateTime(n.createdAt)}</p>
               </div>
             ))}
-            {recent.data && !recent.data.notifications.length && <p className="py-8 text-center text-[12.5px] font-semibold text-muted">No notifications yet.</p>}
+            {recent.data && !recent.data.notifications.length && <p className="py-8 text-center text-[12.5px] font-semibold text-muted"><Localized text={"No notifications yet."} /></p>}
           </div>
         </div>
       </div>
@@ -248,14 +252,13 @@ export function SubscriptionsSection() {
   return (
     <div>
       <DashHead title="Subscription Management" sub="Editable launch pricing · Razorpay-ready architecture">
-        {isAdmin && <button className="btn-primary btn-sm" onClick={savePlans} disabled={busy}><Save size={13} /> {busy ? "Saving…" : "Save pricing"}</button>}
+        {isAdmin && <button className="btn-primary btn-sm" onClick={savePlans} disabled={busy}><Save size={13} /> {busy ? <Localized text={"Saving…"} /> : <Localized text={"Save pricing"} />}</button>}
       </DashHead>
 
       <div className="card mb-5 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <p className="text-[14px] font-extrabold text-ink">Payment activation</p>
-          <p className="text-[12px] font-semibold text-muted">
-            Razorpay keys: {data.razorpayConfigured ? "configured ✅" : "not configured (set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)"} · FCM: {data.fcmConfigured ? "on" : "off"} · Cloudinary: {data.cloudinaryConfigured ? "on" : "local uploads"}
+          <p className="text-[14px] font-extrabold text-ink"><Localized text={"Payment activation"} /></p>
+          <p className="text-[12px] font-semibold text-muted"><Localized text={"Razorpay keys: "} />{" "}{data.razorpayConfigured ? <Localized text={"configured ✅"} /> : <Localized text={"not configured (set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)"} />}{" "}<Localized text={" · FCM: "} />{" "}{data.fcmConfigured ? <Localized text={"on"} /> : <Localized text={"off"} />}{" "}<Localized text={" · Cloudinary: "} />{" "}{data.cloudinaryConfigured ? <Localized text={"on"} /> : <Localized text={"local uploads"} />}
           </p>
         </div>
         <Toggle checked={!!data.paymentsEnabled} onChange={isAdmin ? togglePayments : () => toast("Only admins can change this.", "info")} label={data.paymentsEnabled ? "Payments ON" : "Pilot mode (free)"} />
@@ -283,7 +286,7 @@ export function SubscriptionsSection() {
           </div>
         ))}
       </div>
-      <p className="mt-4 text-[12px] font-semibold text-muted">Additional monetization ready: sponsored offers, featured placements, festival & city-wide campaigns (via featured scheduling + broadcasts).</p>
+      <p className="mt-4 text-[12px] font-semibold text-muted"><Localized text={"Additional monetization ready: sponsored offers, featured placements, festival & city-wide campaigns (via featured scheduling + broadcasts)."} /></p>
     </div>
   );
 }
@@ -303,7 +306,7 @@ export function ReportsSection() {
   return (
     <div>
       <DashHead title="Reports & Analytics" sub="Platform-wide performance">
-        <button className="btn-outline btn-sm" onClick={exportClaims}><Download size={13} /> Export claims report</button>
+        <button className="btn-outline btn-sm" onClick={exportClaims}><Download size={13} />{" "}<Localized text={" Export claims report"} /></button>
       </DashHead>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Activity trend" sub="Claims · redemptions · new offers (14 days)">
@@ -325,8 +328,8 @@ export function ReportsSection() {
       </div>
       <div className="card mt-4 flex items-center justify-between p-5">
         <div>
-          <p className="text-[13px] font-extrabold text-ink">{an.data.paymentsEnabled ? "Monthly recurring revenue" : "Projected MRR (pilot)"}</p>
-          <p className="text-[11.5px] font-semibold text-muted">Sum of active subscription plans</p>
+          <p className="text-[13px] font-extrabold text-ink">{an.data.paymentsEnabled ? <Localized text={"Monthly recurring revenue"} /> : <Localized text={"Projected MRR (pilot)"} />}</p>
+          <p className="text-[11.5px] font-semibold text-muted"><Localized text={"Sum of active subscription plans"} /></p>
         </div>
         <p className="text-[26px] font-extrabold text-primary">₹{an.data.mrr.toLocaleString("en-IN")}</p>
       </div>
@@ -366,20 +369,20 @@ export function TeamSection() {
   return (
     <div>
       <DashHead title="Team & Permissions" sub="Admins manage everything · Moderators handle verification & offer review">
-        {isAdmin && <button className="btn-primary btn-sm" onClick={() => setAdd(true)}><Plus size={13} /> Add team member</button>}
+        {isAdmin && <button className="btn-primary btn-sm" onClick={() => setAdd(true)}><Plus size={13} />{" "}<Localized text={" Add team member"} /></button>}
       </DashHead>
       {loading && !data ? <Busy /> : (
         <TableShell headers={["User", "Email", "Role", "Business", "Joined", "Active"]}>
           {data.users.map((u) => (
             <tr key={u.id} className="hover:bg-paper/60">
-              <td className="table-td font-extrabold">{u.name}{u.id === user?.uid && <span className="ml-1.5 text-[10px] font-bold text-primary">(you)</span>}</td>
+              <td className="table-td font-extrabold">{u.name}{u.id === user?.uid && <span className="ml-1.5 text-[10px] font-bold text-primary"><Localized text={"(you)"} /></span>}</td>
               <td className="table-td text-muted">{u.email}</td>
               <td className="table-td">
                 <span className="pill border-primary/20 bg-primary-soft text-primary">{u.role}</span>
               </td>
               <td className="table-td text-muted">{u.businessName || "—"}</td>
               <td className="table-td text-muted">{fmtDate(u.createdAt)}</td>
-              <td className="table-td">{isAdmin && u.role !== "MERCHANT" && u.id !== user?.uid ? <Toggle checked={u.active} onChange={() => toggle(u)} /> : <span className="text-[11px] font-bold text-muted">{u.active ? "Yes" : "No"}</span>}</td>
+              <td className="table-td">{isAdmin && u.role !== "MERCHANT" && u.id !== user?.uid ? <Toggle checked={u.active} onChange={() => toggle(u)} /> : <span className="text-[11px] font-bold text-muted">{u.active ? <Localized text={"Yes"} /> : <Localized text={"No"} />}</span>}</td>
             </tr>
           ))}
         </TableShell>
@@ -391,11 +394,11 @@ export function TeamSection() {
           <Field label="Temporary password" hint="Min 8 characters"><input className="input" type="text" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           <Field label="Role">
             <select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-              <option value="ADMIN">Administrator</option>
-              <option value="ADMIN">Admin — full access</option>
+              <option value="ADMIN"><Localized text={"Administrator"} /></option>
+              <option value="ADMIN"><Localized text={"Admin — full access"} /></option>
             </select>
           </Field>
-          <button className="btn-primary w-full" onClick={create} disabled={busy}>{busy ? "Creating…" : "Create member"}</button>
+          <button className="btn-primary w-full" onClick={create} disabled={busy}>{busy ? <Localized text={"Creating…"} /> : <Localized text={"Create member"} />}</button>
         </div>
       </Modal>
     </div>
@@ -453,15 +456,15 @@ export function SettingsSection() {
     <div>
       <DashHead title="Settings" sub="Manage your administrator account" />
       <div className="card max-w-xl p-5 sm:p-6">
-        <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-ink"><LockKeyhole size={16} /> Change password</h2>
-        <p className="mt-1 text-[12px] font-semibold text-muted">Choose a new password with at least 8 characters.</p>
+        <h2 className="flex items-center gap-2 text-[15px] font-extrabold text-ink"><LockKeyhole size={16} />{" "}<Localized text={" Change password"} /></h2>
+        <p className="mt-1 text-[12px] font-semibold text-muted"><Localized text={"Choose a new password with at least 8 characters."} /></p>
         <form onSubmit={submit} className="mt-5 space-y-3.5">
           <Field label="Current password"><input className="input" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></Field>
           <Field label="New password"><input className="input" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></Field>
           <Field label="Confirm new password"><input className="input" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></Field>
           {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600">{error}</p>}
-          {saved && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">Password updated. Sign in again with your new password.</p>}
-          <button className="btn-primary" disabled={busy || saved}>{busy ? "Updating…" : "Update password"}</button>
+          {saved && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><Localized text={"Password updated. Sign in again with your new password."} /></p>}
+          <button className="btn-primary" disabled={busy || saved}>{busy ? <Localized text={"Updating…"} /> : <Localized text={"Update password"} />}</button>
         </form>
       </div>
     </div>

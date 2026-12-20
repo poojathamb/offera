@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertCircle, Info } from "lucide-react";
 import { api, readLS, writeLS } from "@/lib/client";
 
+import { translate } from "@/lib/translations";
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
@@ -14,14 +15,43 @@ export function AppProvider({ children }) {
   const [profile, setProfile] = useState(() => readLS("dl_profile", null));
   const [prefs, setPrefs] = useState(() => readLS("dl_prefs", { featured: true, campaigns: true, categories: true, expiry: true }));
   const [theme, setThemeState] = useState("system");
+  const [language, setLanguageState] = useState("en");
   const [toasts, setToasts] = useState([]);
   const [location, setLocation] = useState(null);
   const [locating, setLocating] = useState(false);
 
   useEffect(() => {
+    const storedLanguage = readLS("offera_language", "en");
+    const nextLanguage = ["en", "mr", "hi"].includes(storedLanguage) ? storedLanguage : "en";
+    const frame = requestAnimationFrame(() => setLanguageState(nextLanguage));
+    document.documentElement.lang = nextLanguage;
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    const syncLanguage = event => {
+      if (event.key !== "offera_language") return;
+      const next = readLS("offera_language", "en");
+      const valid = ["en", "mr", "hi"].includes(next) ? next : "en";
+      setLanguageState(valid);
+      document.documentElement.lang = valid;
+    };
+    window.addEventListener("storage", syncLanguage);
+    return () => window.removeEventListener("storage", syncLanguage);
+  }, []);
+
+  const setLanguage = useCallback((nextLanguage) => {
+    const next = ["en", "mr", "hi"].includes(nextLanguage) ? nextLanguage : "en";
+    setLanguageState(next);
+    document.documentElement.lang = next;
+    writeLS("offera_language", next);
+  }, []);
+
+  useEffect(() => {
     const stored = readLS("offera_theme", "system");
     const nextTheme = ["light", "dark", "system"].includes(stored) ? stored : "system";
-    setThemeState(nextTheme);
+    const frame = requestAnimationFrame(() => setThemeState(nextTheme));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -103,34 +133,36 @@ export function AppProvider({ children }) {
   }, [city.name, toast]);
 
   const value = useMemo(
-    () => ({ cities, city, setCity, bookmarks, toggleBookmark, profile, saveProfile, prefs, savePrefs, theme, setTheme, toast, location, locating, requestLocation }),
-    [cities, city, setCity, bookmarks, toggleBookmark, profile, saveProfile, prefs, savePrefs, theme, setTheme, toast, location, locating, requestLocation]
+    () => ({ cities, city, setCity, bookmarks, toggleBookmark, profile, saveProfile, prefs, savePrefs, theme, setTheme, language, setLanguage, t: (text, values) => translate(language, text, values), toast, location, locating, requestLocation }),
+    [cities, city, setCity, bookmarks, toggleBookmark, profile, saveProfile, prefs, savePrefs, theme, setTheme, language, setLanguage, toast, location, locating, requestLocation]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function Toasts() {
-  const { toasts } = useApp() || { toasts: [] };
+  const { toasts, t } = useApp() || { toasts: [], t: text => text };
   return (
     <div aria-live="polite" aria-atomic="false" className="pointer-events-none fixed left-1/2 top-4 z-[200] flex w-full max-w-sm -translate-x-1/2 flex-col items-center gap-2 px-4">
       <AnimatePresence>
-        {(toasts || []).map((t) => (
+        {(toasts || []).map((item) => (
           <motion.div
-            key={t.id}
+            key={item.id}
             initial={{ opacity: 0, y: -16, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ type: "spring", stiffness: 400, damping: 30 }}
             className="pointer-events-auto flex w-full items-start gap-2.5 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-[0_16px_40px_-12px_rgba(36,35,42,0.25)] backdrop-blur"
           >
-            {t.type === "success" && <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-mint" />}
-            {t.type === "error" && <AlertCircle size={18} className="mt-0.5 shrink-0 text-rosex" />}
-            {t.type === "info" && <Info size={18} className="mt-0.5 shrink-0 text-primary" />}
-            <p className="text-[13px] font-semibold leading-snug text-ink">{t.msg}</p>
+            {item.type === "success" && <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-mint" />}
+            {item.type === "error" && <AlertCircle size={18} className="mt-0.5 shrink-0 text-rosex" />}
+            {item.type === "info" && <Info size={18} className="mt-0.5 shrink-0 text-primary" />}
+            <p className="text-[13px] font-semibold leading-snug text-ink">{t(item.msg)}</p>
           </motion.div>
         ))}
       </AnimatePresence>
     </div>
   );
 }
+
+

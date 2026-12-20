@@ -1,4 +1,4 @@
-import { MongoClient, type Collection, type Db } from "mongodb";
+import { MongoClient, type Collection, type Db, type ClientSession } from "mongodb";
 import type { TableDefinition } from "./schema";
 
 const databaseUrl = process.env.DATABASE_URL || process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/offera";
@@ -71,12 +71,12 @@ async function collection(table: TableDefinition): Promise<Collection<Record<str
   return (await getDatabase()).collection(table.collectionName);
 }
 
-async function nextId(table: TableDefinition) {
+async function nextId(table: TableDefinition, session?: ClientSession) {
   const counters = (await getDatabase()).collection<{ _id: string; value: number }>("__counters");
   const result = await counters.findOneAndUpdate(
     { _id: table.collectionName },
     { $inc: { value: 1 } },
-    { upsert: true, returnDocument: "after" }
+    { upsert: true, returnDocument: "after", session }
   );
   return result?.value ?? 1;
 }
@@ -90,7 +90,9 @@ class SelectBuilder {
   private max?: number;
   private grouped?: Field;
 
-  constructor(projection?: Record<string, Field | SqlExpression>) { this.projection = projection; }
+  constructor(projection?: Record<string, Field | SqlExpression>, private session?: ClientSession) { this.projection = projection; }
+  // MongoDB detects conflicting writes when the transaction commits.
+  for(_mode: string) { return this; }
   from(table: TableDefinition) { this.table = table; return this; }
   where(condition: Condition) { this.condition = condition; return this; }
   innerJoin(table: TableDefinition, condition: Condition) { this.joins.push({ table, condition, optional: false }); return this; }
@@ -103,11 +105,11 @@ class SelectBuilder {
   }
   private async run() {
     if (!this.table) throw new Error("A table is required for select");
-    const baseRows = await (await collection(this.table)).find().toArray();
+    const baseRows = await (await collection(this.table)).find({}, { session: this.session }).toArray();
     const joinedRows = baseRows.map((row) => ({ row, joined: { [this.table!.collectionName]: row } }));
     for (const join of this.joins) {
       const joinTable = join.table;
-      const joinRows = await (await collection(joinTable)).find().toArray();
+      const joinRows = await (await collection(joinTable)).find({}, { session: this.session }).toArray();
       const next: typeof joinedRows = [];
       for (const item of joinedRows) {
         let matched = false;
@@ -148,15 +150,15 @@ class SelectBuilder {
 class MutationBuilder {
   private condition?: Condition;
   private changes?: Record<string, unknown>;
-  constructor(private readonly operation: "update" | "delete", private readonly table: TableDefinition) {}
+  constructor(private readonly operation: "update" | "delete", private readonly table: TableDefinition, private session?: ClientSession) {}
   set(changes: Record<string, unknown>) { this.changes = changes; return this; }
   where(condition: Condition) { this.condition = condition; return this; }
   async returning(projection?: Record<string, Field>) {
     const coll = await collection(this.table);
-    const rows = await coll.find().toArray();
+    const rows = await coll.find({}, { session: this.session }).toArray();
     const matches = rows.filter((row) => !this.condition || this.condition(row, { [this.table.collectionName]: row }));
-    if (this.operation === "delete") await coll.deleteMany({ _id: { $in: matches.map((row) => row._id) } });
-    else for (const row of matches) await coll.updateOne({ _id: row._id }, { $set: this.changes });
+    if (this.operation === "delete") await coll.deleteMany({ _id: { $in: matches.map((row) => row._id) } }, { session: this.session });
+    else for (const row of matches) await coll.updateOne({ _id: row._id }, { $set: this.changes }, { session: this.session });
     const updated = this.operation === "delete" ? matches : matches.map((row) => ({ ...row, ...this.changes }));
     return projection ? updated.map((row) => Object.fromEntries(Object.entries(projection).map(([key, field]) => [key, row[field.key]]))) : updated;
   }
@@ -167,16 +169,16 @@ class MutationBuilder {
 
 class InsertBuilder {
   private prepared?: Promise<Record<string, unknown>[]>;
-  constructor(private readonly table: TableDefinition) {}
+  constructor(private readonly table: TableDefinition, private session?: ClientSession) {}
   values(input: Record<string, unknown> | Record<string, unknown>[]) {
     const rows = Array.isArray(input) ? input : [input];
-    this.prepared = Promise.all(rows.map(async (row) => ({ ...applyDefaults(this.table, row), id: row.id ?? await nextId(this.table) })));
+    this.prepared = Promise.all(rows.map(async (row) => ({ ...applyDefaults(this.table, row), id: row.id ?? await nextId(this.table, this.session) })));
     return this;
   }
   async returning(projection?: Record<string, Field>) {
     if (!this.prepared) throw new Error("Insert values are required");
     const rows = await this.prepared;
-    await (await collection(this.table)).insertMany(rows);
+    await (await collection(this.table)).insertMany(rows, { session: this.session });
     return projection ? rows.map((row) => Object.fromEntries(Object.entries(projection).map(([key, field]) => [key, row[field.key]]))) : rows;
   }
   then<TResult1 = Record<string, unknown>[], TResult2 = never>(resolve?: ((value: Record<string, unknown>[]) => TResult1 | PromiseLike<TResult1>) | null, reject?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null) {
@@ -193,14 +195,33 @@ type Database = {
   transaction<T>(callback: (transaction: Database) => Promise<T>): Promise<T>;
 };
 
-export const db: Database = {
-  select(projection?: Record<string, Field | SqlExpression>) { return new SelectBuilder(projection); },
-  insert(table: TableDefinition) { return new InsertBuilder(table); },
-  update(table: TableDefinition) { return new MutationBuilder("update", table); },
-  delete(table: TableDefinition) { return new MutationBuilder("delete", table); },
-  async transaction<T>(callback: (transaction: Database) => Promise<T>) { return callback(db); },
-  async execute(expression: SqlExpression) {
-    if (expression.kind !== "raw") return;
-    await getDatabase();
-  },
-};
+function makeDatabase(session?: ClientSession): Database {
+  return {
+    select(projection?: Record<string, Field | SqlExpression>) { return new SelectBuilder(projection, session); },
+    insert(table: TableDefinition) { return new InsertBuilder(table, session); },
+    update(table: TableDefinition) { return new MutationBuilder("update", table, session); },
+    delete(table: TableDefinition) { return new MutationBuilder("delete", table, session); },
+    async transaction<T>(callback: (transaction: Database) => Promise<T>) {
+      if (session) return callback(makeDatabase(session));
+      await getDatabase();
+      const transaction = client.startSession();
+      try {
+        return await transaction.withTransaction(() => callback(makeDatabase(transaction)), {
+          readConcern: { level: "snapshot" }, writeConcern: { w: "majority" },
+        });
+      } finally {
+        await transaction.endSession();
+      }
+    },
+    async execute(expression: SqlExpression) {
+      if (expression.kind !== "raw") return;
+      await getDatabase();
+    },
+  };
+}
+export const db = makeDatabase();
+
+export async function closeMongoConnection() {
+  await client.close();
+  databasePromise = undefined;
+}

@@ -1,3 +1,4 @@
+import { createCsrfToken } from "@/lib/csrf.mjs";
 import {
   createSession,
   updateActivity,
@@ -58,7 +59,7 @@ export async function getSession(req, expectedRoles, { refresh = true } = {}) {
     const role = roles.find((r) => Object.hasOwn(COOKIES, r) && req.cookies?.get(COOKIES[r])?.value);
     if (!role) return null;
     const payload = await verifiedCookie(req, role);
-    if (!payload) return null;
+    if (!payload || (role === "ADMIN" && payload.amr !== "totp")) return null;
 
     // Find the associated account
     const accountTable =
@@ -76,6 +77,11 @@ export async function getSession(req, expectedRoles, { refresh = true } = {}) {
       user.role !== payload.role
     ) {
       return null;
+    }
+
+    if (role === "ADMIN" && user.mustChangePassword) {
+      const path = new URL(req.url).pathname;
+      if (!["/api/v1/auth/me", "/api/v1/auth/change-password", "/api/v1/auth/logout"].includes(path)) return null;
     }
 
     // Check account-wide session version
@@ -129,7 +135,7 @@ export function verifyPassword(pw, hash) {
 
 export function cookieOptions(req) {
   const proto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase();
-  const domain = process.env.SESSION_COOKIE_DOMAIN?.trim();
+  const domain = process.env.NODE_ENV === "production" ? undefined : process.env.SESSION_COOKIE_DOMAIN?.trim();
   return {
     httpOnly: true,
     sameSite: "lax",
@@ -149,6 +155,7 @@ export function csrfToken() {
 
 
 export async function setSessionCookie(res, req, session) {
+  if (session.role === "ADMIN" && !session.mfaVerified) throw new Error("Admin MFA required.");
   const maxAge = sessionMaxAge(session.role);
 
   // Create server-side session in MongoDB
@@ -160,6 +167,7 @@ export async function setSessionCookie(res, req, session) {
     role: session.role,
     sv: session.sessionVersion || 0,
     sid: sessionId,
+    ...(session.role === "ADMIN" && session.mfaVerified ? { amr: "totp" } : {}),
   });
 
   // Clear cookies belonging to other roles
@@ -180,7 +188,7 @@ export async function setSessionCookie(res, req, session) {
   );
 
   // Generate CSRF token
-  const tokenValue = csrfToken();
+  const tokenValue = await createCsrfToken(cookieForRole(session.role) === "dl_admin_session" ? [token, "", ""].join("|") : session.role === "MERCHANT" ? ["", token, ""].join("|") : ["", "", token].join("|"));
 
   res.cookies.set("dl_csrf", tokenValue, {
     ...sessionCookieOptions(req, maxAge),

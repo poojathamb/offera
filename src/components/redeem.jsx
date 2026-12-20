@@ -1,4 +1,5 @@
 "use client";
+import { Localized } from "@/components/localized";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Copy, Loader2, Ticket, Store, CalendarDays, UserRound } from "lucide-react";
@@ -78,9 +79,7 @@ export default function RedeemModal({ offer, open, onClose }) {
             </div>
           </div>
 
-          <p className="mt-4 text-[12.5px] font-semibold text-muted">
-            Sign in is required to keep your claim history secure. Show your Claim ID at the store.
-          </p>
+          <p className="mt-4 text-[12.5px] font-semibold text-muted"><Localized text={"Sign in is required to keep your claim history secure. Show your Claim ID at the store."} /></p>
 
           <div className="mt-3 space-y-3.5">
             <Field label="Full Name">
@@ -100,18 +99,14 @@ export default function RedeemModal({ offer, open, onClose }) {
             </Field>
             <label className="flex cursor-pointer items-start gap-2.5">
               <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#2458D3]" />
-              <span className="text-[12px] leading-relaxed text-muted">
-                I accept the offer&apos;s terms & conditions and understand the business will confirm my redemption at the store.
-              </span>
+              <span className="text-[12px] leading-relaxed text-muted"><Localized text={"I accept the offer's terms & conditions and understand the business will confirm my redemption at the store."} /></span>
             </label>
           </div>
 
           {error && <p className="mt-3 rounded-xl bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-600">{error}</p>}
 
           <button type="submit" className="btn-primary mt-4 w-full" disabled={busy}>
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Ticket size={16} />}
-            Confirm & Claim Offer
-          </button>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Ticket size={16} />}<Localized text={"Confirm & Claim Offer"} /></button>
         </form>
       ) : (
         result && (
@@ -135,8 +130,8 @@ export default function RedeemModal({ offer, open, onClose }) {
                 />
               ))}
             </div>
-            <h3 className="mt-4 text-xl font-extrabold tracking-tight text-ink">Offer Successfully Claimed!</h3>
-            <p className="mt-1 text-[12.5px] font-semibold text-muted">Your claim is reserved and pending store confirmation.</p>
+            <h3 className="mt-4 text-xl font-extrabold tracking-tight text-ink"><Localized text={"Offer Successfully Claimed!"} /></h3>
+            <p className="mt-1 text-[12.5px] font-semibold text-muted"><Localized text={"Your claim is reserved and pending store confirmation."} /></p>
 
             <button onClick={copyId} className="mx-auto mt-4 flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-dashed border-primary/40 bg-primary-soft px-6 py-3 transition hover:border-primary">
               <span className="font-mono text-[22px] font-extrabold tracking-[0.15em] text-primary">{result.claim.claimId}</span>
@@ -158,17 +153,17 @@ export default function RedeemModal({ offer, open, onClose }) {
             </div>
 
             <div className="mt-3 rounded-2xl border border-blue-200 bg-blue-50 p-3.5 text-left">
-              <p className="text-[11.5px] font-extrabold uppercase tracking-wide text-blue-700">How to use</p>
+              <p className="text-[11.5px] font-extrabold uppercase tracking-wide text-blue-700"><Localized text={"How to use"} /></p>
               <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[12px] font-semibold leading-relaxed text-blue-800">
-                <li>Visit {result.businessName || offer.merchant?.businessName} before the offer expires.</li>
-                <li>Show this Claim ID at the billing counter.</li>
-                <li>The merchant confirms it and your discount is applied.</li>
+                <li><Localized text={"Visit "} />{" "}{result.businessName || offer.merchant?.businessName}{" "}<Localized text={" before the offer expires."} /></li>
+                <li><Localized text={"Show this Claim ID at the billing counter."} /></li>
+                <li><Localized text={"The merchant confirms it and your discount is applied."} /></li>
               </ol>
             </div>
 
             <div className="mt-4 flex gap-2.5">
-              <Link href="/profile?tab=claims" className="btn-outline flex-1" onClick={close}>My Claims</Link>
-              <button className="btn-primary flex-1" onClick={close}>Done</button>
+              <Link href="/profile?tab=claims" className="btn-outline flex-1" onClick={close}>{<Localized text={"My Claims"} />}</Link>
+              <button className="btn-primary flex-1" onClick={close}><Localized text={"Done"} /></button>
             </div>
           </div>
         )

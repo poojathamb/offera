@@ -6,8 +6,8 @@ import { ApiError, str, num } from "@/lib/http";
 export async function validateOfferBody(b, categoryId) {
   const title = str(b.title, { min: 2, max: 120, label: "Offer name" });
   const description = str(b.description || "", { max: 2000, label: "Description" });
-  const [cat] = await db.select().from(categories).where(eq(categories.id, Number(categoryId)));
-  if (!cat) throw new ApiError("Select a valid category.");
+  const [cat] = await db.select().from(categories).where(eq(categories.id, Number(b.categoryId ?? categoryId)));
+  if (!cat || !cat.active) throw new ApiError("Select a valid category.");
   const discountType = ["PERCENT", "FLAT", "BOGO", "COMBO"].includes(b.discountType) ? b.discountType : "PERCENT";
   const discountValue = num(b.discountValue, { min: 0, max: 100000, label: "Discount value" });
   if (discountType === "PERCENT" && (discountValue < 1 || discountValue > 95)) throw new ApiError("Percentage discount must be between 1 and 95.");

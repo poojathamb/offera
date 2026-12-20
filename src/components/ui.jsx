@@ -1,4 +1,7 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { createPortal } from "react-dom";
@@ -34,7 +37,13 @@ export function ThemeControl({ className = "" }) {
   );
 }
 
+export function LanguageSelector({ className = "" }) {
+  const { language, setLanguage } = useApp();
+  return <label className={`inline-flex items-center gap-1.5 ${className}`}><span className="sr-only">{<Localized text={"Language"} />}</span><LocalizedElement as="select" aria-label="Language" value={language || "en"} onChange={(e) => setLanguage(e.target.value)} className="h-10 max-w-[92px] rounded-full border border-line bg-surface px-2 text-xs font-bold text-ink focus:outline-none focus:ring-2 focus:ring-primary/30"><option value="en"><Localized text={"English"} /></option><option value="mr">मराठी</option><option value="hi">हिन्दी</option></LocalizedElement></label>;
+}
+
 export function Modal({ open, onClose, children, title, wide = false, tall = false }) {
+  const { t } = useApp();
   const titleId = useId();
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
@@ -80,30 +89,30 @@ export function Modal({ open, onClose, children, title, wide = false, tall = fal
       {open && (
         <motion.div
           ref={dialogRef}
-          className="isolate fixed inset-0 z-[120] flex items-end justify-center overflow-y-auto sm:items-center sm:p-4"
+          className="isolate fixed inset-0 z-[120] flex items-end justify-center overflow-y-auto overscroll-contain p-0 pt-safe sm:items-center sm:p-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           role="dialog"
           aria-modal="true"
           aria-labelledby={title ? titleId : undefined}
           tabIndex={-1}
         >
-          <button type="button" className="absolute inset-0 z-0 cursor-default bg-ink/45 backdrop-blur-[3px]" onClick={onClose} aria-label="Close dialog" tabIndex={-1} />
+          <LocalizedElement as="button" type="button" className="absolute inset-0 z-0 cursor-default bg-ink/45 backdrop-blur-[3px]" onClick={onClose} aria-label="Close dialog" tabIndex={-1} />
           <motion.div
             initial={{ y: 60, opacity: 0, scale: 0.98 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 380, damping: 34 }}
-            className={`relative z-10 my-auto flex w-full shrink-0 flex-col overflow-hidden rounded-t-3xl bg-surface pb-safe shadow-2xl sm:rounded-3xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} ${tall ? "max-h-[calc(100dvh-1rem)] sm:max-h-[92dvh]" : "max-h-[calc(100dvh-1rem)] sm:max-h-[88dvh]"}`}
+            className={`relative z-10 my-auto flex w-full min-w-0 shrink flex-col overflow-hidden rounded-t-3xl bg-surface pb-safe shadow-2xl sm:rounded-3xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"} ${tall ? "max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[92dvh]" : "max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[88dvh]"}`}
           >
             {title != null && (
               <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
-                <h3 id={titleId} className="text-[15px] font-bold text-ink">{title}</h3>
-                <button onClick={onClose} className="icon-btn h-8 w-8 border-0 bg-paper" aria-label="Close">
+                <h3 id={titleId} className="text-[15px] font-bold text-ink">{t(title)}</h3>
+                <LocalizedElement as="button" onClick={onClose} className="icon-btn h-8 w-8 border-0 bg-paper" aria-label="Close">
                   <X size={16} />
-                </button>
+                </LocalizedElement>
               </div>
             )}
-            <div className="max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain sm:max-h-[calc(88dvh-4.5rem)]">{children}</div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">{children}</div>
           </motion.div>
         </motion.div>
       )}
@@ -113,15 +122,16 @@ export function Modal({ open, onClose, children, title, wide = false, tall = fal
 }
 
 export function ConfirmModal({ open, onClose, onConfirm, title, body, confirmLabel = "Confirm", danger = false, busy = false, children }) {
+  const { t } = useApp();
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <div className="p-5">
-        {body && <p className="text-sm leading-relaxed text-muted">{body}</p>}
+        {body && <p className="text-sm leading-relaxed text-muted">{t(body)}</p>}
         {children}
         <div className="mt-5 flex gap-2.5">
-          <button className="btn-outline flex-1" onClick={onClose}>Cancel</button>
+          <button className="btn-outline flex-1" onClick={onClose}>{<Localized text={"Cancel"} />}</button>
           <button className={`${danger ? "btn-danger h-11 flex-1 rounded-full" : "btn-primary flex-1"}`} onClick={onConfirm} disabled={busy}>
-            {busy && <Loader2 size={15} className="animate-spin" />} {confirmLabel}
+            {busy && <Loader2 size={15} className="animate-spin" />} {t(confirmLabel)}
           </button>
         </div>
       </div>
@@ -130,12 +140,13 @@ export function ConfirmModal({ open, onClose, onConfirm, title, body, confirmLab
 }
 
 export function Field({ label, children, hint, error }) {
+  const { t } = useApp();
   return (
     <div>
-      {label && <label className="label">{label}</label>}
+      {label && <label className="label">{t(label)}</label>}
       {children}
-      {hint && !error && <p className="mt-1 text-[11px] text-muted">{hint}</p>}
-      {error && <p className="mt-1 text-[11px] font-semibold text-rosex">{error}</p>}
+      {hint && !error && <p className="mt-1 text-[11px] text-muted">{t(hint)}</p>}
+      {error && <p className="mt-1 text-[11px] font-semibold text-rosex">{t(error)}</p>}
     </div>
   );
 }
@@ -161,19 +172,21 @@ export function Toggle({ checked, onChange, label }) {
 }
 
 export function StatusPill({ status, kind = "offer" }) {
+  const { t } = useApp();
   const map = kind === "claim" ? CLAIM_STATUS : kind === "merchant" ? MERCHANT_STATUS : OFFER_STATUS;
   const s = map[status] || { label: status, cls: "bg-slate-100 text-slate-600 border-slate-200" };
-  return <span className={`pill ${s.cls}`}>{s.label}</span>;
+  return <span className={`pill ${s.cls}`}>{t(s.label)}</span>;
 }
 
 export function EmptyState({ icon: Icon = Inbox, title, body, action }) {
+  const { t } = useApp();
   return (
     <div className="card flex flex-col items-center justify-center px-6 py-12 text-center">
       <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
         <Icon size={24} />
       </span>
-      <h3 className="text-[15px] font-bold text-ink">{title}</h3>
-      {body && <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">{body}</p>}
+      <h3 className="text-[15px] font-bold text-ink">{t(title)}</h3>
+      {body && <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">{t(body)}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -188,22 +201,23 @@ export function PageLoader() {
     <div className="flex min-h-[50vh] items-center justify-center">
       <div className="flex flex-col items-center gap-3">
         <Spinner className="h-7 w-7" />
-        <p className="text-[13px] font-semibold text-muted">Loading…</p>
+        <p className="text-[13px] font-semibold text-muted"><Localized text={"Loading…"} /></p>
       </div>
     </div>
   );
 }
 
 export function SectionHead({ title, sub, href, actionLabel = "View all" }) {
+  const { t } = useApp();
   return (
     <div className="mb-3.5 flex items-end justify-between gap-3">
       <div>
-        <h2 className="section-title">{title}</h2>
-        {sub && <p className="mt-0.5 text-[12.5px] text-muted">{sub}</p>}
+        <h2 className="section-title">{t(title)}</h2>
+        {sub && <p className="mt-0.5 text-[12.5px] text-muted">{t(sub)}</p>}
       </div>
       {href && (
         <Link href={href} className="flex shrink-0 items-center gap-0.5 text-[13px] font-bold text-primary hover:text-primary-deep">
-          {actionLabel} <ChevronRight size={15} />
+          {t(actionLabel)} <ChevronRight size={15} />
         </Link>
       )}
     </div>
@@ -211,6 +225,7 @@ export function SectionHead({ title, sub, href, actionLabel = "View all" }) {
 }
 
 export function StatCard({ icon: Icon, label, value, sub, tone = "primary" }) {
+  const { t } = useApp();
   const tones = {
     primary: "bg-primary-soft text-primary",
     mint: "bg-emerald-50 text-mint",
@@ -221,11 +236,11 @@ export function StatCard({ icon: Icon, label, value, sub, tone = "primary" }) {
   return (
     <div className="card p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[11.5px] font-bold uppercase tracking-wide text-muted">{label}</p>
+        <p className="text-[11.5px] font-bold uppercase tracking-wide text-muted">{t(label)}</p>
         {Icon && <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${tones[tone]}`}><Icon size={15} /></span>}
       </div>
       <p className="mt-1.5 text-[26px] font-extrabold leading-none tracking-tight text-ink">{value}</p>
-      {sub && <p className="mt-1.5 text-[11.5px] font-semibold text-muted">{sub}</p>}
+      {sub && <p className="mt-1.5 text-[11.5px] font-semibold text-muted">{t(sub)}</p>}
     </div>
   );
 }
@@ -234,29 +249,30 @@ export function Pagination({ page, pages, onPage }) {
   if (pages <= 1) return null;
   return (
     <div className="mt-4 flex items-center justify-center gap-2">
-      <button className="icon-btn h-9 w-9 disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
+      <LocalizedElement as="button" className="icon-btn h-9 w-9 disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
         <ChevronLeft size={16} />
-      </button>
-      <span className="text-[13px] font-bold text-muted">Page {page} of {pages}</span>
-      <button className="icon-btn h-9 w-9 disabled:opacity-40" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
+      </LocalizedElement>
+      <span className="text-[13px] font-bold text-muted"><Localized text={"Page "} />{" "}{page}{" "}<Localized text={" of "} />{" "}{pages}</span>
+      <LocalizedElement as="button" className="icon-btn h-9 w-9 disabled:opacity-40" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
         <ChevronRight size={16} />
-      </button>
+      </LocalizedElement>
     </div>
   );
 }
 
 export function SearchBox({ value, onChange, placeholder, autoFocus, className = "" }) {
+  const { t } = useApp();
   const inputId = useId();
   return (
     <div className={`relative ${className}`}>
-      <label htmlFor={inputId} className="sr-only">Search local offers</label>
+      <label htmlFor={inputId} className="sr-only"><Localized text={"Search local offers"} /></label>
       <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
       <input
         id={inputId}
         name="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
+        placeholder={t(placeholder)}
         autoFocus={autoFocus}
         className="input h-12 rounded-full pl-11 pr-10"
         type="search"
@@ -264,9 +280,9 @@ export function SearchBox({ value, onChange, placeholder, autoFocus, className =
         spellCheck={false}
       />
       {value && (
-        <button onClick={() => onChange("")} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink" aria-label="Clear search">
+        <LocalizedElement as="button" onClick={() => onChange("")} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink" aria-label="Clear search">
           <X size={15} />
-        </button>
+        </LocalizedElement>
       )}
     </div>
   );

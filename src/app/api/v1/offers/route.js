@@ -1,3 +1,4 @@
+import { matchingCategoryIds } from "@/lib/category-dedupe.mjs";
 import { db } from "@/db";
 import { offers, merchants, categories, cities } from "@/db/schema";
 import { and, eq, lte, gte, ilike, or, desc } from "@/db/query";
@@ -35,7 +36,11 @@ export const GET = handle(async (req) => {
   const city = sp.get("city");
   if (city) conds.push(eq(cities.slug, city));
   const cat = sp.get("category");
-  if (cat && cat !== "all") conds.push(eq(categories.slug, cat));
+  if (cat && cat !== "all") {
+    const allCategories = await db.select().from(categories);
+    const ids = matchingCategoryIds(allCategories, cat);
+    conds.push(ids.length ? or(...ids.map(id => eq(offers.categoryId, id))) : eq(categories.slug, cat));
+  }
   const q = (sp.get("q") || "").trim();
   if (q) {
     const like = `%${q}%`;
@@ -45,7 +50,7 @@ export const GET = handle(async (req) => {
   const dtype = sp.get("dtype");
   if (dtype) conds.push(eq(offers.discountType, dtype));
 
-  let rows = (await offerQuery().where(and(...conds)).limit(400)).map((r) => shapeOffer(r, areasById[r.mAreaId]));
+  let rows = (await offerQuery().where(and(...conds))).map((r) => shapeOffer(r, areasById[r.mAreaId]));
 
   if (sp.get("featured") === "1") rows = rows.filter((o) => !o.featuredUntil || new Date(o.featuredUntil) > now);
   if (sp.get("expiring") === "1") rows = rows.filter((o) => new Date(o.expiresAt).getTime() - Date.now() < 5 * 86400000);

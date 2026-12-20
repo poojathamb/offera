@@ -1,4 +1,8 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, BadgeCheck, Clock, ArrowRight } from "lucide-react";
@@ -38,7 +42,7 @@ export default function FeaturedCarousel({ offers, loading }) {
 
   return (
     <div
-      className="relative h-[260px] overflow-hidden rounded-3xl bg-[#142033] shadow-[0_24px_60px_-24px_rgba(36,88,211,0.35)] sm:h-[340px] lg:h-[400px]"
+      className="relative h-[260px] overflow-hidden rounded-3xl bg-[#142033] shadow-[0_24px_60px_-24px_rgba(36,84,64,0.18)] sm:h-[340px] lg:h-[400px]"
       onMouseEnter={() => (hovering.current = true)}
       onMouseLeave={() => (hovering.current = false)}
     >
@@ -62,13 +66,11 @@ export default function FeaturedCarousel({ offers, loading }) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={offer.imageUrl} alt={offer.title} className="pointer-events-none h-full w-full object-cover" draggable={false} />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14102e]/95 via-[#14102e]/35 to-[#14102e]/10" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#14102e]/50 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17271d]/95 via-[#17271d]/35 to-[#17271d]/10" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#17271d]/50 via-transparent to-transparent" />
 
           <div className="absolute right-4 top-4 flex items-center gap-2">
-            <span className="rounded-full border border-white/25 bg-surface/15 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-widest text-white backdrop-blur">
-              Featured
-            </span>
+            <span className="rounded-full border border-white/25 bg-surface/15 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-widest text-white backdrop-blur"><Localized text={"Featured"} /></span>
             <BookmarkButton id={offer.id} className="bg-surface/20 text-white backdrop-blur hover:text-white" />
           </div>
 
@@ -86,16 +88,15 @@ export default function FeaturedCarousel({ offers, loading }) {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:gap-3">
               <span className="rounded-xl bg-action px-3 py-1.5 text-[13px] font-extrabold text-white shadow-lg sm:text-[15px]">
-                {discountLabel(offer)}
+                <Localized text={discountLabel(offer)} />
               </span>
               <span className="flex items-center gap-1.5 rounded-full border border-white/20 bg-surface/10 px-3 py-1.5 text-[11.5px] font-bold text-white/90 backdrop-blur">
-                <Clock size={12} /> {timeLeft(offer.expiresAt)}
+                <Clock size={12} /> <Localized text={timeLeft(offer.expiresAt)} />
               </span>
               <Link
                 href={`/offer/${offer.id}`}
                 className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-5 text-[13px] font-extrabold text-primary transition hover:bg-primary-soft active:scale-95 sm:h-11"
-              >
-                View Offer <ArrowRight size={15} />
+              ><Localized text={"View Offer "} />{" "}<ArrowRight size={15} />
               </Link>
             </div>
           </div>
@@ -104,20 +105,20 @@ export default function FeaturedCarousel({ offers, loading }) {
 
       {count > 1 && (
         <>
-          <button
+          <LocalizedElement as="button"
             onClick={() => go(index - 1, -1)}
             aria-label="Previous slide"
             className="absolute left-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-surface/15 text-white backdrop-blur transition hover:bg-surface/30 md:flex"
           >
             <ChevronLeft size={18} />
-          </button>
-          <button
+          </LocalizedElement>
+          <LocalizedElement as="button"
             onClick={() => go(index + 1, 1)}
             aria-label="Next slide"
             className="absolute right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-surface/15 text-white backdrop-blur transition hover:bg-surface/30 md:flex"
           >
             <ChevronRight size={18} />
-          </button>
+          </LocalizedElement>
           <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 sm:bottom-3.5 sm:left-auto sm:right-8 sm:translate-x-0">
             {offers.map((o, i) => (
               <button

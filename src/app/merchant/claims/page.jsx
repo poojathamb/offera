@@ -1,4 +1,7 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
 import { useState } from "react";
 import { CheckCircle2, XCircle, Download, Ticket, Copy } from "lucide-react";
 import { api, useFetch, useDebounce, downloadCSV } from "@/lib/client";
@@ -8,7 +11,7 @@ import { Modal, Field, StatusPill, EmptyState, Pagination, SearchBox } from "@/c
 import { fmtDateTime } from "@/lib/constants";
 
 export default function MerchantClaims() {
-  const { toast } = useApp();
+  const { toast, t } = useApp();
   const [q, setQ] = useState("");
   const dq = useDebounce(q);
   const [status, setStatus] = useState("ALL");
@@ -59,27 +62,25 @@ export default function MerchantClaims() {
     c.status === "PENDING" ? (
       <div className="flex gap-1.5">
         <button onClick={() => { setConfirm({ claim: c, action: "redeem" }); setReason(""); }} className="inline-flex h-8 min-h-11 sm:min-h-8 cursor-pointer items-center gap-1 rounded-full bg-emerald-50 px-3 text-[11.5px] font-extrabold text-emerald-700 transition hover:bg-emerald-100">
-          <CheckCircle2 size={12} /> Redeem
-        </button>
+          <CheckCircle2 size={12} />{" "}<Localized text={" Redeem"} /></button>
         <button onClick={() => { setConfirm({ claim: c, action: "reject" }); setReason(""); }} className="inline-flex h-8 min-h-11 sm:min-h-8 cursor-pointer items-center gap-1 rounded-full bg-rose-50 px-3 text-[11.5px] font-extrabold text-rose-600 transition hover:bg-rose-100">
-          <XCircle size={12} /> Reject
-        </button>
+          <XCircle size={12} />{" "}<Localized text={" Reject"} /></button>
       </div>
     ) : <span className="text-[11px] font-bold text-muted">{c.status === "REDEEMED" ? fmtDateTime(c.redeemedAt) : c.rejectionReason || "—"}</span>;
 
   return (
     <div>
       <DashHead title="Customer Claims" sub="Customers show their Claim ID at your counter — confirm it here">
-        <button onClick={exportCsv} className="btn-outline btn-sm" disabled={!rows.length}><Download size={13} /> Export CSV</button>
+        <button onClick={exportCsv} className="btn-outline btn-sm" disabled={!rows.length}><Download size={13} />{<Localized text={"Export CSV"} />}</button>
       </DashHead>
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search name, phone, claim ID or offer…" className="w-full sm:w-80" />
           <div className="flex items-center gap-2">
-            <input type="date" className="input h-10 w-auto text-[12px] font-bold" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" />
-            <span className="text-[11px] font-bold text-muted">to</span>
-            <input type="date" className="input h-10 w-auto text-[12px] font-bold" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" />
+            <LocalizedElement as="input" type="date" className="input h-10 w-auto text-[12px] font-bold" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label="From date" />
+            <span className="text-[11px] font-bold text-muted"><Localized text={"to"} /></span>
+            <LocalizedElement as="input" type="date" className="input h-10 w-auto text-[12px] font-bold" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label="To date" />
           </div>
         </div>
         <Chips
@@ -152,16 +153,16 @@ export default function MerchantClaims() {
             </div>
           )}
           {confirm?.action === "redeem" ? (
-            <p className="text-[13px] leading-relaxed text-muted">Confirm the customer visited your store and used this offer. This marks the claim as <span className="font-extrabold text-mint">REDEEMED</span> and cannot be undone.</p>
+            <p className="text-[13px] leading-relaxed text-muted"><Localized text={"Confirm the customer visited your store and used this offer. This marks the claim as "} />{" "}<span className="font-extrabold text-mint"><Localized text={"REDEEMED"} /></span>{" "}<Localized text={" and cannot be undone."} /></p>
           ) : (
             <Field label="Reason for rejection" hint="The customer sees this in their claim history">
-              <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Offer slots full for requested date" maxLength={200} />
+              <LocalizedElement as="textarea" className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Offer slots full for requested date" maxLength={200} />
             </Field>
           )}
           <div className="flex gap-2.5">
-            <button className="btn-outline flex-1" onClick={() => setConfirm(null)}>Cancel</button>
+            <button className="btn-outline flex-1" onClick={() => setConfirm(null)}>{<Localized text={"Cancel"} />}</button>
             <button className={`${confirm?.action === "redeem" ? "btn-primary" : "btn-danger h-11 rounded-full"} flex-1`} onClick={doAction} disabled={busy}>
-              {busy ? "Saving…" : confirm?.action === "redeem" ? "Mark as Redeemed" : "Reject Claim"}
+              {busy ? <Localized text={"Saving…"} /> : confirm?.action === "redeem" ? <Localized text={"Mark as Redeemed"} /> : <Localized text={"Reject Claim"} />}
             </button>
           </div>
         </div>

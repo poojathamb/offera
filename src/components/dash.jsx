@@ -1,14 +1,16 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
 import { AccountProfile } from "@/components/account-profile";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, ExternalLink, Loader2, Menu } from "lucide-react";
+import { LogOut, ExternalLink, Loader2, Menu, MoreHorizontal } from "lucide-react";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
   PieChart, Pie, Cell, BarChart, Bar,
 } from "recharts";
-import { Logo, PageLoader, Modal, ThemeControl } from "@/components/ui";
+import { Logo, PageLoader, Modal, ThemeControl, LanguageSelector } from "@/components/ui";
 import { NotificationBell } from "@/components/nav";
 import { useAuth } from "@/lib/client";
 import { useApp } from "@/components/store";
@@ -18,7 +20,7 @@ export function DashShell({ kind, nav, children }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const { toast } = useApp();
+  const { toast, t } = useApp();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const allowed = kind === "ADMIN" ? ["ADMIN"] : ["MERCHANT"];
   const okUser = user && allowed.includes(user.role);
@@ -26,12 +28,13 @@ export function DashShell({ kind, nav, children }) {
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace(kind === "MERCHANT" ? "/merchant/login" : "/admin/login");
+    else if (kind === "ADMIN" && user.mustChangePassword && pathname !== "/admin/change-password") router.replace("/admin/change-password");
     else if (!allowed.includes(user.role)) {
       const destination = user.role === "ADMIN" ? "/admin" : user.role === "MERCHANT" ? "/merchant" : "/";
       router.replace(destination);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, user]);
+  }, [loading, user, pathname]);
 
   if (loading || !okUser) return <div className="min-h-dvh bg-paper"><PageLoader /></div>;
 
@@ -51,7 +54,7 @@ export function DashShell({ kind, nav, children }) {
           }
         >
           <I size={mobile ? 13 : 16} />
-          {n.label}
+          {t(n.label)}
           {n.badge > 0 && (
             <span className={`ml-auto rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${mobile ? "bg-surface/20" : active ? "bg-surface/20 text-white" : "bg-rosex text-white"}`}>
               {n.badge}
@@ -66,16 +69,20 @@ export function DashShell({ kind, nav, children }) {
       <aside className="fixed inset-y-0 left-0 z-[90] hidden w-60 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center border-b border-line px-5"><Logo /></div>
         <div className="px-5 pt-4">
-          <span className="pill border-primary/20 bg-primary-soft text-primary">{kind === "ADMIN" ? "Admin console" : "Merchant portal"}</span>
+          <span className="pill border-primary/20 bg-primary-soft text-primary">{t(kind === "ADMIN" ? "Admin console" : "Merchant portal")}</span>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3.5">{navLinks()}</nav>
         <div className="border-t border-line p-3.5">
-          <div className="mb-2 flex items-center justify-between px-3">
-            <span className="text-[12px] font-semibold text-muted">Appearance</span>
+          <div className="mb-2 flex items-center justify-between gap-3 px-3">
+            <span className="text-[12px] font-semibold text-muted">{t("Appearance")}</span>
             <ThemeControl />
           </div>
+          <div className="mb-3 flex items-center justify-between gap-3 px-3">
+            <span className="text-[12px] font-semibold text-muted">{t("Language")}</span>
+            <LanguageSelector />
+          </div>
           <Link href="/" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-bold text-muted transition hover:text-primary">
-            <ExternalLink size={14} /> View customer app
+            <ExternalLink size={14} /> {t("View customer app")}
           </Link>
           <div className="mt-1 flex items-center gap-2.5 rounded-xl bg-paper px-3 py-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-action text-[11px] font-extrabold text-white">{initials(user.name)}</span>
@@ -83,10 +90,15 @@ export function DashShell({ kind, nav, children }) {
               <p className="truncate text-[12px] font-extrabold text-ink">{user.name}</p>
               <p className="truncate text-[10px] font-semibold text-muted">{user.email}</p>
             </div>
-            <button onClick={async () => { if (!(await logout())) return toast("Sign-out failed. Please try again.", "error"); toast("Signed out.", "info"); router.replace(kind === "MERCHANT" ? "/merchant/login" : "/admin/login"); }} className="text-muted transition hover:text-rosex" aria-label="Sign out">
-              <LogOut size={15} />
-            </button>
+            
           </div>
+          <button type="button" onClick={async () => {
+            if (!(await logout())) return toast("Sign-out failed. Please try again.", "error");
+            toast("Signed out.", "info");
+            router.replace(kind === "MERCHANT" ? "/merchant/login" : "/admin/login");
+          }} className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-line text-[13px] font-bold text-muted hover:text-rosex">
+            <LogOut size={15} /> {t("Logout")}
+          </button>
         </div>
       </aside>
 
@@ -94,40 +106,63 @@ export function DashShell({ kind, nav, children }) {
         <header className="pt-safe sticky top-0 z-[80] border-b border-line bg-surface/85 backdrop-blur-lg">
           <div className="flex h-14 items-center justify-between gap-3 px-3 sm:h-16 sm:px-6">
             <div className="flex min-w-0 items-center gap-2 lg:hidden">
-              <button type="button" onClick={() => setMobileNavOpen(true)} className="icon-btn shrink-0" aria-label="Open section navigation" aria-haspopup="dialog"><Menu size={18} /></button>
-              <div className="min-w-0"><Logo small /><span className="block truncate text-[11px] font-bold text-muted">{nav.find((n) => (n.href === `/${kind.toLowerCase()}` ? pathname === n.href : pathname.startsWith(n.href)))?.label || "Workspace"}</span></div>
+              <LocalizedElement as="button" type="button" onClick={() => setMobileNavOpen(true)} className="icon-btn shrink-0" aria-label="Open section navigation" aria-haspopup="dialog"><Menu size={18} /></LocalizedElement>
+              <div className="min-w-0"><Logo small /><span className="block truncate text-[11px] font-bold text-muted">{t(nav.find((n) => (n.href === `/${kind.toLowerCase()}` ? pathname === n.href : pathname.startsWith(n.href)))?.label || "Workspace")}</span></div>
             </div>
             <p className="hidden text-[14px] font-bold text-muted lg:block">
-              {nav.find((n) => (n.href === `/${kind.toLowerCase()}` ? pathname === n.href : pathname.startsWith(n.href)))?.label || "Dashboard"}
+              {t(nav.find((n) => (n.href === `/${kind.toLowerCase()}` ? pathname === n.href : pathname.startsWith(n.href)))?.label || "Dashboard")}
             </p>
             <div className="flex items-center gap-2">
-              <ThemeControl />
+              <LanguageSelector />
+              <div className="hidden sm:block"><ThemeControl /></div>
               <NotificationBell scope="server" />
-              <button
+              <LocalizedElement as="button"
                 onClick={async () => { if (!(await logout())) return toast("Sign-out failed. Please try again.", "error"); toast("Signed out.", "info"); router.replace(kind === "MERCHANT" ? "/merchant/login" : "/admin/login"); }}
-                className="icon-btn lg:hidden" aria-label="Sign out"
+                className="icon-btn hidden sm:inline-flex lg:hidden" aria-label="Sign out"
               >
                 <LogOut size={16} />
-              </button>
-              <AccountProfile user={user} />
+              </LocalizedElement>
+              <div className="hidden sm:block"><AccountProfile user={user} /></div>
             </div>
           </div>
         </header>
         <Modal open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} title={kind === "ADMIN" ? "Admin sections" : "Merchant sections"}>
-          <nav aria-label={`${kind === "ADMIN" ? "Admin" : "Merchant"} navigation`} className="space-y-1 p-3">{navLinks(true)}</nav>
+          <nav aria-label={`${kind === "ADMIN" ? "Admin" : "Merchant"} navigation`} className="space-y-1 p-3">
+            {navLinks(true)}
+            <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-3">
+              <span className="text-sm font-bold text-muted">{t("Appearance")}</span><ThemeControl />
+            </div>
+            <button className="btn-outline w-full sm:hidden" onClick={async () => {
+              if (!(await logout())) return toast("Sign-out failed. Please try again.", "error");
+              setMobileNavOpen(false); router.replace(kind === "MERCHANT" ? "/merchant/login" : "/admin/login");
+            }}><LogOut size={16} /> {t("Logout")}</button>
+          </nav>
         </Modal>
-        <main className="mx-auto max-w-[1200px] p-4 pb-16 sm:p-6">{children}</main>
+        <main className={`mx-auto max-w-[1200px] p-4 sm:p-6 ${kind === "MERCHANT" ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-16" : "pb-16"}`}>{children}</main>
+        {kind === "MERCHANT" && <nav className="merchant-mobile-nav" aria-label="Merchant navigation">
+          {nav.slice(0, 3).map(n => {
+            const Icon = n.icon;
+            const active = n.href === "/merchant" ? pathname === n.href : pathname.startsWith(n.href);
+            return <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}>
+              <Icon size={20} aria-hidden="true" /><span>{t(n.href === "/merchant/claims" ? "Claims" : n.label)}</span>
+            </Link>;
+          })}
+          <button type="button" onClick={() => setMobileNavOpen(true)} aria-haspopup="dialog">
+            <MoreHorizontal size={20} aria-hidden="true" /><span>{t("More")}</span>
+          </button>
+        </nav>}
       </div>
     </div>
   );
 }
 
 export function DashHead({ title, sub, children }) {
+  const { t } = useApp();
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-[22px] font-extrabold tracking-tight text-ink sm:text-[26px]">{title}</h1>
-        {sub && <p className="mt-0.5 text-[13px] font-semibold text-muted">{sub}</p>}
+        {sub && <p className="mt-0.5 text-[13px] font-semibold text-muted">{t(sub)}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -135,11 +170,12 @@ export function DashHead({ title, sub, children }) {
 }
 
 export function Chips({ options, value, onChange }) {
+  const { t } = useApp();
   return (
     <div className="no-scrollbar flex gap-2 overflow-x-auto">
       {options.map((o) => (
         <button key={o.v} onClick={() => onChange(o.v)} className={`chip h-9 text-[12px] ${value === o.v ? "chip-active" : ""}`}>
-          {o.label}
+          {t(o.label)}
           {o.count != null && <span className={`rounded-full px-1.5 text-[10.5px] font-extrabold ${value === o.v ? "bg-surface/20" : "bg-paper"}`}>{o.count}</span>}
         </button>
       ))}
@@ -175,12 +211,13 @@ export function Busy({ label = "Loading…" }) {
 const tooltipStyle = { color: "var(--color-ink)", background: "var(--color-surface)", borderRadius: 14, border: "1px solid var(--color-line)", boxShadow: "0 12px 30px -12px rgba(20,32,51,0.16)", fontSize: 12, fontFamily: "Manrope, Inter, sans-serif", fontWeight: 600 };
 
 export function ChartCard({ title, sub, children, action }) {
+  const { t } = useApp();
   return (
     <div className="card p-4 sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-[14px] font-bold text-ink">{title}</h3>
-          {sub && <p className="text-[11.5px] font-semibold text-muted">{sub}</p>}
+          <h3 className="text-[14px] font-bold text-ink">{t(title)}</h3>
+          {sub && <p className="text-[11.5px] font-semibold text-muted">{t(sub)}</p>}
         </div>
         {action}
       </div>

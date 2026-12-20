@@ -1,14 +1,77 @@
 "use client";
+import { Localized } from "@/components/localized";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LockKeyhole } from "lucide-react";
-import { Logo } from "@/components/ui";
+import { Logo, LanguageSelector } from "@/components/ui";
 import { GuestOnly } from "@/components/guest-only";
+import { useApp } from "@/components/store";
 import { api, useAuth } from "@/lib/client";
 
 export default function AdminLoginPage() {
-  const router = useRouter(); const { clearAuthCache } = useAuth(); const [username, setUsername] = useState(""); const [password, setPassword] = useState(""); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [challenge, setChallenge] = useState(null); const [code, setCode] = useState("");
-  const submit = async (e) => { e.preventDefault(); setBusy(true); setError(""); try { const j = await api("/auth/admin-login", { method: "POST", body: { username, password } }); setChallenge(j); } catch (e2) { setError(e2.message); } finally { setBusy(false); } };
-  const verify = async (e) => { e.preventDefault(); setBusy(true); setError(""); try { await api("/auth/login-otp", { method: "POST", body: { email: challenge.email, role: challenge.role, code } }); clearAuthCache(); router.push("/admin"); } catch (e2) { setError(e2.message); } finally { setBusy(false); } };
-  return <GuestOnly redirectRole="ADMIN"><div className="flex min-h-dvh items-center justify-center bg-paper p-4"><div className="card grid w-full max-w-4xl overflow-hidden md:grid-cols-2"><div className="hidden flex-col justify-between bg-gradient-to-br from-action to-action-deep p-8 text-white md:flex"><Logo light /><div><h2 className="text-[26px] font-extrabold">OfferA administration.</h2><p className="mt-3 text-[13.5px] font-semibold text-white/80">Moderate the marketplace and protect its customers and merchants.</p></div><p className="text-[11.5px] font-semibold text-white/60">Restricted administrator access</p></div><div className="p-6 sm:p-8"><div className="md:hidden"><Logo /></div><h1 className="mt-4 text-[22px] font-extrabold tracking-tight text-ink md:mt-0">{challenge ? "Verify sign in" : "Admin sign in"}</h1>{challenge ? <><p className="mt-1 text-[13px] font-semibold text-muted">Enter the code sent to {challenge.email}.</p><form onSubmit={verify} className="mt-5 space-y-3.5"><input className="input text-center font-mono text-lg tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" required />{error && <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-600">{error}</p>}<button className="btn-primary w-full" disabled={busy}>Verify and sign in</button><button type="button" onClick={() => setChallenge(null)} className="w-full text-sm font-bold text-primary">Back</button></form></> : <form onSubmit={submit} className="mt-5 space-y-3.5"><div><label className="label">Username</label><input className="input" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required /></div><div><label className="label">Password</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></div>{error && <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-600">{error}</p>}<button className="btn-primary w-full" disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={15} />} Continue</button></form>}</div></div></div></GuestOnly>;
+  const { t } = useApp();
+  const router = useRouter();
+  const { clearAuthCache } = useAuth();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [challenge, setChallenge] = useState(null);
+  const [setup, setSetup] = useState(null);
+  const [complete, setComplete] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function run(fn) {
+    setBusy(true); setError("");
+    try { await fn(); } catch (e) { setError(e.message); } finally { setBusy(false); }
+  }
+  function enter(result) {
+    clearAuthCache();
+    router.replace(result?.mustChangePassword ? "/admin/change-password" : "/admin");
+  }
+  function submit(e) {
+    e.preventDefault();
+    run(async () => {
+      if (!challenge) {
+        setChallenge(await api("/auth/admin-login", { method: "POST", body: { username, password } }));
+      } else if (!setup) {
+        await api("/auth/login-otp", { method: "POST", body: { email: challenge.email, role: "ADMIN", code } });
+        setCode("");
+        setSetup(await api("/auth/admin-mfa-setup", { method: "POST", body: {} }));
+      } else {
+        const result = await api("/auth/admin-mfa-verify", { method: "POST", body: { code } });
+        if (result.recoveryCodes) setComplete(result);
+        else enter(result);
+      }
+    });
+  }
+  return <GuestOnly redirectRole="ADMIN">
+    <main className="flex min-h-dvh items-center justify-center bg-paper p-4">
+      <div className="card w-full max-w-md space-y-4 p-6 sm:p-8">
+        <div className="flex items-center justify-between gap-3"><Logo /><LanguageSelector /></div>
+        <h1 className="text-xl font-extrabold text-ink">{complete ? <Localized text={"Save recovery codes"} /> : setup ? <Localized text={"Authenticator verification"} /> : challenge ? t("Verify sign in") : t("Admin sign in")}</h1>
+        {complete ? <>
+          <p className="text-sm text-muted"><Localized text={"Store these single-use recovery codes somewhere safe. They will not be shown again."} /></p>
+          <div className="grid gap-2 rounded-xl bg-paper p-3 font-mono text-xs">{complete.recoveryCodes.map(c => <span key={c}>{c}</span>)}</div>
+          <button className="btn-primary w-full" onClick={() => enter(complete)}><Localized text={"I saved my codes"} /></button>
+        </> : <form onSubmit={submit} className="space-y-4">
+          {!challenge ? <>
+            <label className="block"><span className="label">{t("Username")}</span><input className="input" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
+            <label className="block"><span className="label">{t("Password")}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+          </> : <>
+            {setup?.enrollment && <div className="space-y-2 text-sm text-muted">
+              <p><Localized text={"Add this secret to your authenticator app, then enter its six-digit code."} /></p>
+              <p className="select-all break-all rounded-lg bg-paper p-3 font-mono text-ink">{setup.secret}</p>
+              <a href={setup.uri} className="font-bold text-primary"><Localized text={"Open authenticator"} /></a>
+            </div>}
+            <label className="block"><span className="label">{setup ? <Localized text={"Authenticator or recovery code"} /> : <Localized text={"Email verification code"} />}</span>
+              <input className="input" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.trim())} required /></label>
+          </>}
+          {error && <p role="alert" className="text-sm font-bold text-rosex">{error}</p>}
+          <button className="btn-primary w-full" disabled={busy}>{busy ? <Loader2 className="animate-spin" size={16} /> : <LockKeyhole size={16} />}{t("Continue")}</button>
+          {challenge && <button type="button" className="w-full text-sm font-bold text-primary" onClick={() => { setChallenge(null); setSetup(null); setCode(""); setError(""); }}>{t("Back")}</button>}
+        </form>}
+      </div>
+    </main>
+  </GuestOnly>;
 }

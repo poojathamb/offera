@@ -1,3 +1,5 @@
+import { clientAddress, roleAllowed } from "@/lib/security-policy.mjs";
+import { verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
 import { db } from "@/db";
 import { getMongoDb } from "@/db/query";
 import { auditLogs, notifications, settings } from "@/db/schema";
@@ -17,7 +19,7 @@ export const fail = (message, status = 400, extra = {}) => Response.json({ error
 export function handle(fn) {
   return async (req, ctx) => {
     try {
-      requireCsrf(req);
+      await requireCsrf(req);
       return await fn(req, ctx);
     } catch (e) {
       if (e instanceof ApiError) return fail(e.message, e.status, e.extra);
@@ -36,26 +38,20 @@ export async function readBody(req) {
 }
 
 export function clientIp(req) {
-  return (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+  return clientAddress(req.headers, Number(process.env.TRUSTED_PROXY_HOPS || 0));
 }
 
 export async function rateLimit(key, limit, windowMs) {
   const now = Date.now();
   const collection = (await getMongoDb()).collection("security_rate_limits");
-  const bucket = await collection.findOneAndUpdate(
-    { _id: key, expiresAt: { $gt: new Date(now) } },
-    { $inc: { count: 1 } },
-    { returnDocument: "after" }
-  );
-  let count = bucket?.count || 0;
-  if (!bucket) {
-    const reset = await collection.findOneAndUpdate(
-      { _id: key },
-      { $set: { count: 1, expiresAt: new Date(now + windowMs) } },
-      { upsert: true, returnDocument: "after" }
-    );
-    count = reset?.count || 1;
-  }
+  const nowDate = new Date(now);
+  const bucket = await collection.findOneAndUpdate({ _id: key }, [
+    { $set: {
+      count: { $cond: [{ $gt: ["$expiresAt", nowDate] }, { $add: [{ $ifNull: ["$count", 0] }, 1] }, 1] },
+      expiresAt: { $cond: [{ $gt: ["$expiresAt", nowDate] }, "$expiresAt", new Date(now + windowMs)] },
+    } },
+  ], { upsert: true, returnDocument: "after" });
+  const count = bucket?.count || 1;
   if (count > limit) {
     const retryAfter = Math.max(1, Math.ceil((new Date(bucket?.expiresAt || now + windowMs).getTime() - now) / 1000));
     throw new ApiError(`Too many requests. Please try again in ${retryAfter} seconds.`, 429, { retryAfter });
@@ -64,20 +60,22 @@ export async function rateLimit(key, limit, windowMs) {
 
 export function requireAuth(session, roles) {
   if (!session) throw new ApiError("Please sign in to continue.", 401);
-  if (roles && !roles.includes(session.role)) throw new ApiError("You do not have access to this resource.", 403);
+  if (!roleAllowed(session, roles)) throw new ApiError("You do not have access to this resource.", 403);
   return session;
 }
 
-export function requireCsrf(req) {
+export async function requireCsrf(req) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
   const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
   const trusted = (process.env.TRUSTED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
-  if (origin && host && new URL(origin).host !== host && !trusted.includes(origin)) throw new ApiError("Cross-site request blocked.", 403);
+  if (origin) {
+    let parsed;
+    try { parsed = new URL(origin); } catch { throw new ApiError("Invalid origin.", 403); }
+    if (parsed.origin !== origin || (origin !== new URL(req.url).origin && !trusted.includes(origin))) throw new ApiError("Cross-site request blocked.", 403);
+  } else if (req.headers.get("sec-fetch-site") === "cross-site") throw new ApiError("Cross-site request blocked.", 403);
   const cookie = req.cookies?.get("dl_csrf")?.value;
   const header = req.headers.get("x-csrf-token");
-  if (cookie && header && cookie === header) return;
-  if (req.nextUrl?.pathname?.includes("/auth/")) return;
+  if (cookie && header && cookie === header && await verifyCsrfToken(header, csrfBinding(req.cookies))) return;
   throw new ApiError("Security token missing or expired. Refresh and try again.", 403);
 }
 

@@ -1,4 +1,7 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -11,7 +14,7 @@ import { useApp } from "@/components/store";
 function CustomerLoginContent() {
   const router = useRouter();
   const params = useSearchParams();
-  const { toast } = useApp();
+  const { toast, t } = useApp();
   const { clearAuthCache } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -55,29 +58,29 @@ function CustomerLoginContent() {
           <Ticket size={200} className="absolute -bottom-10 -right-10 opacity-10" />
           <Logo light />
           <div>
-            <h2 className="text-[26px] font-extrabold leading-tight">Your local deals, all in one place.</h2>
-            <p className="mt-3 text-[13.5px] font-semibold leading-relaxed text-white/80">Sign in to keep your claims secure and access them anytime.</p>
-            <div className="mt-6 flex items-center gap-2 text-[13px] font-bold text-white/90"><ShieldCheck size={17} /> Secure account-based claims</div>
+            <h2 className="text-[26px] font-extrabold leading-tight"><Localized text={"Your local deals, all in one place."} /></h2>
+            <p className="mt-3 text-[13.5px] font-semibold leading-relaxed text-white/80"><Localized text={"Sign in to keep your claims secure and access them anytime."} /></p>
+            <div className="mt-6 flex items-center gap-2 text-[13px] font-bold text-white/90"><ShieldCheck size={17} />{" "}<Localized text={" Secure account-based claims"} /></div>
           </div>
-          <p className="text-[11.5px] font-semibold text-white/60">Browse freely. Sign in only when you claim.</p>
+          <p className="text-[11.5px] font-semibold text-white/60"><Localized text={"Browse freely. Sign in only when you claim."} /></p>
         </div>
         <div className="p-6 sm:p-8">
           <div className="md:hidden"><Logo /></div>
-          <h1 className="mt-4 text-[22px] font-extrabold tracking-tight text-ink md:mt-0">Customer sign in</h1>
-          <p className="mt-1 text-[13px] font-semibold text-muted">Use the email address linked to your OfferA account.</p>
+          <h1 className="mt-4 text-[22px] font-extrabold tracking-tight text-ink md:mt-0"><Localized text={"Customer sign in"} /></h1>
+          <p className="mt-1 text-[13px] font-semibold text-muted"><Localized text={"Use the email address linked to your OfferA account."} /></p>
           {!challenge ? <form onSubmit={submit} className="mt-5 space-y-3.5">
-            <div><label className="label">Email address</label><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
-            <div><label className="label">Password</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></div>
+            <div><label className="label">{<Localized text={"Email address"} />}</label><LocalizedElement as="input" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
+            <div><label className="label">{<Localized text={"Password"} />}</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></div>
             {error && <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-600">{error}</p>}
-            <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={15} />} Sign in</button>
+            <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={15} />}{" "}<Localized text={" Sign in"} /></button>
           </form> : <form onSubmit={verify} className="mt-5 space-y-3.5">
-            <p className="text-[13px] font-semibold text-muted">Enter the code sent to {challenge.email}.</p>
+            <p className="text-[13px] font-semibold text-muted"><Localized text={"Enter the code sent to "} />{" "}{challenge.email}.</p>
             <input className="input text-center font-mono text-lg tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" required />
             {error && <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-600">{error}</p>}
-            <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? "Verifying…" : "Verify and sign in"}</button>
-            <button type="button" className="w-full text-sm font-bold text-primary" onClick={() => { setChallenge(null); setCode(""); setError(""); }}>Back</button>
+            <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? t("Verifying…") : t("Verify and sign in")}</button>
+            <button type="button" className="w-full text-sm font-bold text-primary" onClick={() => { setChallenge(null); setCode(""); setError(""); }}>{<Localized text={"Back"} />}</button>
           </form>}
-          <p className="mt-5 text-center text-[13px] font-semibold text-muted">New customer? <Link href={`/register?returnTo=${encodeURIComponent(returnTo)}`} className="font-extrabold text-primary">Create an account</Link></p>
+          <p className="mt-5 text-center text-[13px] font-semibold text-muted"><Localized text={"New customer? "} />{" "}<Link href={`/register?returnTo=${encodeURIComponent(returnTo)}`} className="font-extrabold text-primary"><Localized text={"Create an account"} /></Link></p>
         </div>
       </div>
     </div>
