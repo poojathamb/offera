@@ -1,4 +1,5 @@
 "use client";
+import { Localized } from "@/components/localized";
 import { AccountProfile } from "@/components/account-profile";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
@@ -37,18 +38,13 @@ function ClaimCard({ c, index }) {
         </div>
       </div>
       {c.status === "PENDING" && (
-        <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-[11.5px] font-bold text-blue-700">
-          Show this Claim ID at {c.businessName} — the store will confirm your redemption.
-        </p>
+        <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-[11.5px] font-bold text-blue-700"><Localized text={"Show this Claim ID at "} />{" "}{c.businessName}{" "}<Localized text={" — the store will confirm your redemption."} /></p>
       )}
       {c.status === "REDEEMED" && (
-        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[11.5px] font-bold text-emerald-700">
-          Redeemed on {fmtDateTime(c.redeemedAt)} — hope you loved it! 🎉
-        </p>
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-[11.5px] font-bold text-emerald-700"><Localized text={"Redeemed on "} />{" "}{fmtDateTime(c.redeemedAt)}{" "}<Localized text={" — hope you loved it! 🎉"} /></p>
       )}
       {c.status === "REJECTED" && (
-        <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[11.5px] font-bold text-rose-600">
-          Declined by store: {c.rejectionReason || "contact the business for details"}
+        <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[11.5px] font-bold text-rose-600"><Localized text={"Declined by store: "} />{" "}{c.rejectionReason || <Localized text={"contact the business for details"} />}
         </p>
       )}
     </motion.div>
@@ -64,14 +60,14 @@ function ClaimsTab() {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-[12.5px] font-semibold text-muted">Claims are private and tied to your authenticated account.</p>
+        <p className="text-[12.5px] font-semibold text-muted"><Localized text={"Claims are private and tied to your authenticated account."} /></p>
       </div>
       {loading && !claims ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <RowSkeleton key={i} />)}</div>
       ) : claims?.length ? (
         <div className="space-y-3">{claims.map((c, i) => <ClaimCard key={c.id} c={c} index={i} />)}</div>
       ) : (
-        <EmptyState icon={Ticket} title="No claims yet" body="Claim your first offer and it will appear here." action={<Link href="/" className="btn-primary btn-sm">Browse offers</Link>} />
+        <EmptyState icon={Ticket} title="No claims yet" body="Claim your first offer and it will appear here." action={<Link href="/" className="btn-primary btn-sm">{<Localized text={"Browse offers"} />}</Link>} />
       )}
     </div>
   );
@@ -94,14 +90,14 @@ function SavedTab() {
       <OfferGrid offers={offers} cols="grid-cols-2 lg:grid-cols-3" />
       {offers.length < bookmarks.length && (
         <p className="mt-3 text-[12px] font-semibold text-muted">
-          {bookmarks.length - offers.length} saved offer(s) are no longer available.{" "}
-          <button className="font-bold text-primary" onClick={() => bookmarks.forEach((id) => { if (!offers.some((o) => o.id === id)) toggleBookmark(id); })}>Remove them</button>
+          {bookmarks.length - offers.length}{" "}<Localized text={" saved offer(s) are no longer available."} />{" "}
+          <button className="font-bold text-primary" onClick={() => bookmarks.forEach((id) => { if (!offers.some((o) => o.id === id)) toggleBookmark(id); })}><Localized text={"Remove them"} /></button>
         </p>
       )}
     </div>
   ) : (
     <EmptyState icon={Bookmark} title="Nothing saved yet" body="Tap the bookmark on any offer to keep it here for later."
-      action={<Link href="/" className="btn-primary btn-sm">Explore offers</Link>} />
+      action={<Link href="/" className="btn-primary btn-sm"><Localized text={"Explore offers"} /></Link>} />
   );
 }
 
@@ -146,8 +142,8 @@ function SettingsTab() {
   return (
     <div className="space-y-5">
       <section className="card p-5" aria-labelledby="theme-heading">
-        <h2 id="theme-heading" className="text-[14px] font-bold text-ink">Appearance</h2>
-        <p className="mt-1 text-[12px] text-muted">Choose how OfferA looks on this device.</p>
+        <h2 id="theme-heading" className="text-[14px] font-bold text-ink">{<Localized text={"Appearance"} />}</h2>
+        <p className="mt-1 text-[12px] text-muted"><Localized text={"Choose how OfferA looks on this device."} /></p>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {["light", "dark", "system"].map((option) => (
             <button key={option} type="button" aria-pressed={theme === option} onClick={() => setTheme(option)} className={`min-h-11 rounded-xl border px-2 text-[12px] font-bold capitalize transition-colors ${theme === option ? "border-primary bg-primary-soft text-primary" : "border-line bg-surface text-muted hover:text-ink"}`}>
@@ -157,7 +153,7 @@ function SettingsTab() {
         </div>
       </section>
       <div className="card p-5">
-        <p className="flex items-center gap-2 text-[14px] font-bold text-ink"><BellRing size={15} className="text-primary" /> Notification Preferences</p>
+        <p className="flex items-center gap-2 text-[14px] font-bold text-ink"><BellRing size={15} className="text-primary" />{" "}<Localized text={" Notification Preferences"} /></p>
         <div className="mt-4 space-y-4">
           {rows.map(([k, title, sub]) => (
             <div key={k} className="flex items-center justify-between gap-3">
@@ -169,8 +165,8 @@ function SettingsTab() {
             </div>
           ))}
         </div>
-        <button onClick={enablePush} className="btn-outline btn-sm mt-5"><Smartphone size={13} /> Enable push on this device</button>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">Push alerts only after you grant permission. We never blast every new offer to everyone.</p>
+        <button onClick={enablePush} className="btn-outline btn-sm mt-5"><Smartphone size={13} />{" "}<Localized text={" Enable push on this device"} /></button>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted"><Localized text={"Push alerts only after you grant permission. We never blast every new offer to everyone."} /></p>
       </div>
 
       <div className="card divide-y divide-line">
@@ -192,22 +188,18 @@ function SettingsTab() {
           onClick={async () => { await api("/auth/logout", { method: "POST" }); saveProfile(null); toast("You have been signed out.", "info"); router.push("/"); }}
           className="btn-outline w-full"
         >
-          <LogOut size={15} /> Logout
-        </button>
+          <LogOut size={15} />{" "}<Localized text={" Logout"} /></button>
         <button onClick={() => setDelOpen(true)} className="btn-danger w-full rounded-full">
-          <Trash2 size={15} /> Delete Account
-        </button>
-        <p className="text-[11px] leading-relaxed text-muted">
-          Deleting removes your profile from this device and anonymises your claim records. Merchants keep anonymous transaction records as required.
-        </p>
+          <Trash2 size={15} />{" "}<Localized text={" Delete Account"} /></button>
+        <p className="text-[11px] leading-relaxed text-muted"><Localized text={"Deleting removes your profile from this device and anonymises your claim records. Merchants keep anonymous transaction records as required."} /></p>
       </div>
 
       <Modal open={delOpen} onClose={() => setDelOpen(false)} title="Delete account?">
         <div className="space-y-3.5 p-5">
-          <p className="text-[13px] leading-relaxed text-muted">This permanently anonymises every claim linked to your account. This cannot be undone.</p>
+          <p className="text-[13px] leading-relaxed text-muted"><Localized text={"This permanently anonymises every claim linked to your account. This cannot be undone."} /></p>
           <div className="flex gap-2.5">
-            <button className="btn-outline flex-1" onClick={() => setDelOpen(false)}>Cancel</button>
-            <button className="btn-danger h-11 flex-1 rounded-full" onClick={deleteAccount} disabled={busy}>{busy ? "Deleting…" : "Delete forever"}</button>
+            <button className="btn-outline flex-1" onClick={() => setDelOpen(false)}>{<Localized text={"Cancel"} />}</button>
+            <button className="btn-danger h-11 flex-1 rounded-full" onClick={deleteAccount} disabled={busy}>{busy ? <Localized text={"Deleting…"} /> : <Localized text={"Delete forever"} />}</button>
           </div>
         </div>
       </Modal>
@@ -235,7 +227,7 @@ function ProfileInner() {
             {user ? initials(user.name) : <UserRound size={26} />}
           </span>
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] font-extrabold tracking-tight">{user?.name || "Customer"}</h1>
+            <h1 className="truncate text-[22px] font-extrabold tracking-tight">{user?.name || <Localized text={"Customer"} />}</h1>
             <p className="text-[12.5px] font-bold text-white/75">{user?.phone ? `+91 ${user.phone}` : ""}</p>
           </div>
           <AccountProfile user={user} pencil />

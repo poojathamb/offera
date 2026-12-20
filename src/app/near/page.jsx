@@ -1,4 +1,5 @@
 "use client";
+import { Localized } from "@/components/localized";
 import { useState } from "react";
 import { LocateFixed, MapPin, Loader2 } from "lucide-react";
 import { CustomerShell } from "@/components/nav";
@@ -21,22 +22,19 @@ export default function NearPage() {
       <div className="container-app pt-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[26px] font-extrabold tracking-tight text-ink sm:text-[32px]">Near Me</h1>
-            <p className="mt-1 text-[13.5px] text-muted">
-              Every participating business in {city.name}, on one live map.
-            </p>
+            <h1 className="text-[26px] font-extrabold tracking-tight text-ink sm:text-[32px]">{<Localized text={"Near Me"} />}</h1>
+            <p className="mt-1 text-[13.5px] text-muted"><Localized text={"Every participating business in "} />{" "}{city.name}<Localized text={", on one live map."} /></p>
           </div>
           <button onClick={requestLocation} className="btn-primary btn-sm">
             {locating ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />}
-            {location ? "Update my location" : "Use my location"}
+            {location ? <Localized text={"Update my location"} /> : <Localized text={"Use my location"} />}
           </button>
         </div>
 
         {!location && (
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-primary/15 bg-primary-soft px-4 py-3">
             <MapPin size={18} className="shrink-0 text-primary" />
-            <p className="text-[12.5px] font-semibold leading-snug text-ink">
-              Share your location to see distances and offers nearest to you — or keep exploring all of {city.name}.
+            <p className="text-[12.5px] font-semibold leading-snug text-ink"><Localized text={"Share your location to see distances and offers nearest to you — or keep exploring all of "} />{" "}{city.name}.
             </p>
           </div>
         )}

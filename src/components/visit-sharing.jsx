@@ -1,4 +1,6 @@
 "use client";
+import { Localized } from "@/components/localized";
+
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { api, useAuth } from "@/lib/client";
@@ -119,9 +121,7 @@ export function VisitControls({ shop, visit }) {
   }, [owner, shops, shop, visit]);
 
   if (owner) return (
-    <div className="flex items-center justify-center gap-4 bg-surface px-4 py-2 text-sm text-ink">
-      Visit sharing is on
-      <button className="font-bold text-primary underline" onClick={() => setOwner(null)}>Stop sharing</button>
+    <div className="flex items-center justify-center gap-4 bg-surface px-4 py-2 text-sm text-ink"><Localized text={"Visit sharing is on"} /><button className="font-bold text-primary underline" onClick={() => setOwner(null)}><Localized text={"Stop sharing"} /></button>
     </div>
   );
   if (!shop || !visit) return null;
@@ -132,11 +132,9 @@ export function VisitControls({ shop, visit }) {
   }
   return (
     <details className="container-app py-3 text-sm text-muted">
-      <summary className="cursor-pointer font-bold text-primary">Optional visit sharing</summary>
-      <p className="my-3 max-w-xl">While OfferA is visible, we check your location for this shop and shops you open next.
-        Nearby readings go to OfferA. After five minutes we save your account ID, shop and times.
-        Sellers see counts only. Stop anytime or reload to end sharing.</p>
-      <button className="btn-outline btn-sm" onClick={start}>Start visit sharing</button>
+      <summary className="cursor-pointer font-bold text-primary"><Localized text={"Optional visit sharing"} /></summary>
+      <p className="my-3 max-w-xl"><Localized text={"While OfferA is visible, we check your location for this shop and shops you open next. Nearby readings go to OfferA. After five minutes we save your account ID, shop and times. Sellers see counts only. Stop anytime or reload to end sharing."} /></p>
+      <button className="btn-outline btn-sm" onClick={start}><Localized text={"Start visit sharing"} /></button>
     </details>
   );
 }

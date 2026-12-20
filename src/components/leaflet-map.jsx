@@ -41,8 +41,10 @@ export default function LeafletMap({
   const lastCenter = useRef("");
   const onSelectRef = useRef(onSelect);
   const onPickRef = useRef(onPick);
-  onSelectRef.current = onSelect;
-  onPickRef.current = onPick;
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+    onPickRef.current = onPick;
+  }, [onSelect, onPick]);
 
   useEffect(() => {
     if (!el.current || map.current) return;

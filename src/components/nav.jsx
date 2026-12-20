@@ -1,4 +1,7 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
 import { AccountProfile } from "@/components/account-profile";
 import { useEffect, useRef, useState } from "react";
 import { VisitControls } from "./visit-sharing";
@@ -7,7 +10,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, MapPin, ChevronDown, UserRound, Home, Crown, Check, Store, LayoutDashboard, LogOut, Sparkles, TicketPercent, Megaphone, Info } from "lucide-react";
 import { useApp } from "@/components/store";
-import { Logo, Modal, ThemeControl } from "@/components/ui";
+import { Logo, Modal, ThemeControl, LanguageSelector } from "@/components/ui";
 import { api, readLS, writeLS, useAuth } from "@/lib/client";
 
 function timeAgo(d) {
@@ -64,14 +67,14 @@ export function NotificationBell({ scope = "customer", align = "right" }) {
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => { if (!open) setLoading(true); setOpen(!open); }} className="icon-btn" aria-label="Notifications">
+      <LocalizedElement as="button" onClick={() => { if (!open) setLoading(true); setOpen(!open); }} className="icon-btn" aria-label="Notifications">
         <Bell size={17} />
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rosex px-1 text-[9px] font-extrabold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
-      </button>
+      </LocalizedElement>
       <AnimatePresence>
         {open && (
           <motion.div
@@ -83,13 +86,13 @@ export function NotificationBell({ scope = "customer", align = "right" }) {
           >
             <div className="card overflow-hidden shadow-[0_24px_60px_-20px_rgba(36,35,42,0.35)]">
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <p className="text-[13.5px] font-bold">Notifications</p>
-                <span className="text-[11px] font-bold text-muted">{items.length} recent</span>
+                <p className="text-[13.5px] font-bold">{<Localized text={"Notifications"} />}</p>
+                <span className="text-[11px] font-bold text-muted">{items.length}{" "}<Localized text={" recent"} /></span>
               </div>
               <div className="max-h-[380px] overflow-y-auto">
-                {loading && <p className="px-4 py-8 text-center text-[12.5px] font-semibold text-muted">Loading…</p>}
+                {loading && <p className="px-4 py-8 text-center text-[12.5px] font-semibold text-muted"><Localized text={"Loading…"} /></p>}
                 {!loading && items.length === 0 && (
-                  <p className="px-4 py-10 text-center text-[12.5px] font-semibold text-muted">All caught up.</p>
+                  <p className="px-4 py-10 text-center text-[12.5px] font-semibold text-muted"><Localized text={"All caught up."} /></p>
                 )}
                 {items.map((n) => {
                   const I = TYPE_ICON[n.type] || Info;
@@ -122,8 +125,8 @@ export function CityPicker({ compact = false }) {
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={`Choose city, currently ${city.name}`} className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-bold text-ink transition-colors hover:border-primary/40 ${compact ? "border-transparent bg-transparent px-1 sm:border-line sm:bg-surface sm:px-3" : ""}`}>
         <MapPin size={15} className="text-primary" />
-        <span className={compact ? "max-w-[62px] truncate sm:max-w-none" : ""}>{city.name}</span>
-        <ChevronDown size={14} className="text-muted" />
+        <span className={compact ? "hidden max-w-[62px] truncate sm:inline sm:max-w-none" : ""}>{city.name}</span>
+        <ChevronDown size={14} className={compact ? "hidden text-muted sm:block" : "text-muted"} />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Choose your city">
         <div className="p-3">
@@ -148,13 +151,11 @@ export function CityPicker({ compact = false }) {
               {c.slug === city.slug ? (
                 <Check size={17} className="text-primary" />
               ) : !c.active ? (
-                <span className="pill border-blue-200 bg-blue-50 text-blue-700">Coming soon</span>
+                <span className="pill border-blue-200 bg-blue-50 text-blue-700"><Localized text={"Coming soon"} /></span>
               ) : null}
             </button>
           ))}
-          <p className="px-3.5 pb-2 pt-3 text-[11px] leading-relaxed text-muted">
-            OfferA is live in Kolhapur, Sangli and Pune — with more Tier 2 & 3 cities launching soon.
-          </p>
+          <p className="px-3.5 pb-2 pt-3 text-[11px] leading-relaxed text-muted"><Localized text={"OfferA is live in Kolhapur, Sangli and Pune — with more Tier 2 & 3 cities launching soon."} /></p>
         </div>
       </Modal>
     </>
@@ -174,7 +175,7 @@ export function TopNav() {
     { href: "/near", label: "Near Me" },
     { href: "/exclusive", label: "Exclusive" },
   ];
-  const { toast } = useApp();
+  const { toast, t } = useApp();
   const signOut = async () => {
     if (!(await logout())) return toast("Sign-out failed. Please try again.", "error");
     router.replace("/");
@@ -188,7 +189,7 @@ export function TopNav() {
             <nav className="hidden items-center gap-1 md:flex">
               {links.map((l) => (
                 <Link key={l.href} href={l.href} className={`nav-link ${pathname === l.href ? "nav-link-active" : ""}`}>
-                  {l.label}
+                  {t(l.label)}
                 </Link>
               ))}
             </nav>
@@ -197,13 +198,14 @@ export function TopNav() {
         <div className="flex items-center gap-1 sm:gap-2">
           {!loading && !portalRole && <CityPicker compact />}
           {!loading && <NotificationBell scope={role === "MERCHANT" || role === "ADMIN" ? "server" : "customer"} />}
-          {!loading && <ThemeControl />}
+          <LanguageSelector />
+          {!loading && <div className="hidden sm:block"><ThemeControl /></div>}
           {!loading && portalRole ? (
             <>
               <Link href={dashboardHref} aria-label={dashboardLabel} className="btn-primary btn-sm">
                 <LayoutDashboard size={14} /><span className="hidden sm:inline">{dashboardLabel}</span>
               </Link>
-              <button
+              <LocalizedElement as="button"
                 type="button"
                 onClick={signOut}
                 className="icon-btn md:hidden"
@@ -211,32 +213,29 @@ export function TopNav() {
                 title="Logout"
               >
                 <LogOut size={16} />
-              </button>
-              <button type="button" onClick={signOut} className="btn-outline btn-sm hidden md:inline-flex"><LogOut size={14} /> Logout</button>
+              </LocalizedElement>
+              <button type="button" onClick={signOut} className="btn-outline btn-sm hidden md:inline-flex"><LogOut size={14} />{<Localized text={"Logout"} />}</button>
             </>
           ) : !loading && role === "CUSTOMER" ? (
             <>
               <Link href="/profile" className="btn-outline btn-sm hidden md:inline-flex">
-                <UserRound size={14} /> My Profile
-              </Link>
-              <button type="button" onClick={signOut} className="icon-btn md:hidden" aria-label="Logout" title="Logout">
+                <UserRound size={14} />{" "}<Localized text={" My Profile"} /></Link>
+              <LocalizedElement as="button" type="button" onClick={signOut} className="icon-btn md:hidden" aria-label="Logout" title="Logout">
                 <LogOut size={16} />
-              </button>
+              </LocalizedElement>
               <button type="button" onClick={signOut} className="btn-outline btn-sm hidden md:inline-flex">
-                <LogOut size={14} /> Logout
-              </button>
+                <LogOut size={14} />{" "}<Localized text={" Logout"} /></button>
             </>
           ) : !loading && !user ? (
             <>
               <Link href="/login" className="btn-outline btn-sm hidden md:inline-flex">
-                <UserRound size={14} /> Customer login
-              </Link>
-              <Link href="/merchant/register" aria-label="List your business" className="btn-primary btn-sm h-9 w-9 px-0 lg:h-auto lg:w-auto lg:px-3">
-                <Store size={14} /><span className="hidden lg:inline">List your business</span>
+                <UserRound size={14} />{" "}<Localized text={" Customer login"} /></Link>
+              <Link href="/merchant/register" aria-label="List your business" className="btn-primary btn-sm hidden h-9 w-9 px-0 sm:inline-flex lg:h-auto lg:w-auto lg:px-3">
+                <Store size={14} /><span className="hidden lg:inline"><Localized text={"List your business"} /></span>
               </Link>
             </>
           ) : null}
-          {!loading && user && <AccountProfile user={user} />}
+          {!loading && user && <div className="hidden sm:block"><AccountProfile user={user} /></div>}
         </div>
       </div>
     </header>
@@ -244,6 +243,7 @@ export function TopNav() {
 }
 
 export function BottomNav() {
+  const { t } = useApp();
   const pathname = usePathname();
   const { user, loading } = useAuth();
   if (loading || user?.role === "MERCHANT" || user?.role === "ADMIN") return null;
@@ -265,47 +265,12 @@ export function BottomNav() {
                 <motion.span layoutId="tab-pill" className="absolute top-0 h-0.5 w-8 rounded-full bg-action" transition={{ type: "spring", stiffness: 500, damping: 35 }} />
               )}
               <I size={20} className={active ? "text-primary" : "text-muted"} strokeWidth={active ? 2.4 : 2} />
-              <span className={`text-[10px] font-bold ${active ? "text-primary" : "text-muted"}`}>{it.label}</span>
+              <span className={`text-[10px] font-bold ${active ? "text-primary" : "text-muted"}`}>{t(it.label)}</span>
             </Link>
           );
         })}
       </div>
     </nav>
-  );
-}
-
-const LOCATION_PROMPT_KEY = "offera_location_prompt_seen";
-
-function LocationPrompt() {
-  const { requestLocation, location, locating } = useApp();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!navigator.geolocation || readLS(LOCATION_PROMPT_KEY, false)) return;
-    const frame = requestAnimationFrame(() => setOpen(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  function dismiss() {
-    writeLS(LOCATION_PROMPT_KEY, true);
-    setOpen(false);
-  }
-
-  return (
-    <Modal open={open && !location && !locating} onClose={dismiss} title="Find offers near you">
-      <div className="p-5">
-        <p className="text-sm leading-relaxed text-muted">
-          OfferA can use your current location once to show distances to nearby shops.
-          You can also browse by city and choose Near Me later.
-        </p>
-        <div className="mt-5 flex flex-col gap-2">
-          <button type="button" className="btn-primary" onClick={() => { dismiss(); requestLocation(); }}>
-            <MapPin size={16} /> Turn on location
-          </button>
-          <button type="button" className="btn-outline" onClick={dismiss}>Maybe later</button>
-        </div>
-      </div>
-    </Modal>
   );
 }
 
@@ -315,19 +280,19 @@ export function CustomerShell({ children, shop, visit }) {
       <TopNav />
       <VisitControls shop={shop} visit={visit} />
       <main className="pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-14">{children}</main>
+      <div className="container-app py-5 md:hidden"><Link href="/merchant/register" className="btn-outline w-full">{ <Localized text={"List your business"} /> }</Link></div>
       <footer className="hidden border-t border-line bg-surface py-8 md:block">
         <div className="container-app flex flex-wrap items-center justify-between gap-4">
           <Logo />
-          <p className="text-[12px] font-semibold text-muted">Discover amazing offers around you. Made for Kolhapur & beyond.</p>
+          <p className="text-[12px] font-semibold text-muted"><Localized text={"Discover amazing offers around you. Made for Kolhapur & beyond."} /></p>
           <div className="flex gap-5 text-[12.5px] font-bold text-muted">
-            <Link href="/merchant" className="hover:text-primary">For Business</Link>
-            <Link href="/privacy" className="hover:text-primary">Privacy</Link>
-            <Link href="/terms" className="hover:text-primary">Terms</Link>
+            <Link href="/merchant" className="hover:text-primary"><Localized text={"For Business"} /></Link>
+            <Link href="/privacy" className="hover:text-primary"><Localized text={"Privacy"} /></Link>
+            <Link href="/terms" className="hover:text-primary"><Localized text={"Terms"} /></Link>
           </div>
         </div>
       </footer>
       <BottomNav />
-      <LocationPrompt />
     </div>
   );
 }

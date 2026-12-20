@@ -1,3 +1,5 @@
+import { createCsrfToken, verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
+import { createAdminChallenge, adminSetup, completeAdminMfa, challengeCookie, challengeOptions } from "@/lib/admin-mfa";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { customers, users, merchants, cities, categories } from "@/db/schema";
@@ -63,16 +65,36 @@ export const GET = handle(async (req, ctx) => {
   if (action !== "me") throw new ApiError("Not found", 404);
   const sessions = await Promise.all(["ADMIN", "MERCHANT", "CUSTOMER"].map((role) => getSession(req, [role])));
   const session = sessions.find(Boolean);
-  if (!session) return ok({ user: null, merchant: null });
-  return ok({ user: session, merchant: session.role === "MERCHANT" ? await getMerchantFor(session) : null });
+  const res = NextResponse.json({
+    user: session || null,
+    merchant: session?.role === "MERCHANT" ? await getMerchantFor(session) : null,
+  }, { headers: { "Cache-Control": "no-store" } });
+  const binding = csrfBinding(req.cookies);
+  if (!(await verifyCsrfToken(req.cookies.get("dl_csrf")?.value, binding))) {
+    res.cookies.set("dl_csrf", await createCsrfToken(binding), {
+      httpOnly: false, secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", path: "/", maxAge: 86400,
+    });
+  }
+  return res;
 });
 
 export const POST = handle(async (req, ctx) => {
   const { action } = await ctx.params;
+  if (!["logout", "admin-mfa-setup", "admin-mfa-verify", "customer-login", "merchant-login", "admin-login", "login", "customer-register", "customer-otp", "login-otp", "merchant-register", "register", "change-password"].includes(action)) throw new ApiError("Not found", 404);
   if (action === "logout") return clearSessionCookies(NextResponse.json({ ok: true }), req);
   await ensureSeeded();
   await rateLimit(`${action}:${clientIp(req)}`, action.includes("login") ? 10 : 5, action.includes("login") ? 5 * 60000 : 10 * 60000);
   const b = await readBody(req);
+  if (action === "admin-mfa-setup") return ok(await adminSetup(req));
+  if (action === "admin-mfa-verify") {
+    const { user, recoveryCodes } = await completeAdminMfa(req, String(b.code || "").trim());
+    const res = NextResponse.json({ ok: true, recoveryCodes, mustChangePassword: Boolean(user.mustChangePassword) });
+    await setSessionCookie(res, req, { uid: user.id, role: "ADMIN", sessionVersion: user.sessionVersion || 0, mfaVerified: true });
+    res.cookies.set(challengeCookie, "", { ...challengeOptions(), maxAge: 0 });
+    await audit({ uid: user.id, name: user.name }, "ADMIN_MFA_VERIFIED", "user", user.id);
+    return res;
+  }
   if (action === "customer-login") return passwordLogin(req, b.email, b.password, ["CUSTOMER"]);
   if (action === "merchant-login") return passwordLogin(req, b.email, b.password, ["MERCHANT"]);
   if (action === "admin-login") return passwordLogin(req, b.username, b.password, ["ADMIN"]);
@@ -139,6 +161,12 @@ export const POST = handle(async (req, ctx) => {
     if (user.role === "MERCHANT") {
       const merchant = await getMerchantFor({ uid: user.id });
       if (!merchant || merchant.status === "REJECTED") throw new ApiError("Your merchant account is unavailable.", 403);
+    }
+    if (user.role === "ADMIN") {
+      const token = await createAdminChallenge(user);
+      const res = NextResponse.json({ requiresMfa: true });
+      res.cookies.set(challengeCookie, token, challengeOptions());
+      return res;
     }
     return finishLogin(req, user);
   }

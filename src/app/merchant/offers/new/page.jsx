@@ -1,4 +1,6 @@
 "use client";
+import { Localized } from "@/components/localized";
+
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Clock } from "lucide-react";
@@ -17,7 +19,7 @@ export default function NewOfferPage() {
       {merchant?.status !== "APPROVED" ? (
         <EmptyState icon={Clock} title="Verification required"
           body="Your business must be verified by our admin team before you can publish offers. This usually takes less than a day."
-          action={<Link href="/merchant" className="btn-outline btn-sm">Back to overview</Link>} />
+          action={<Link href="/merchant" className="btn-outline btn-sm"><Localized text={"Back to overview"} /></Link>} />
       ) : (
         <OfferForm merchant={merchant} onSaved={() => router.push("/merchant/offers")} />
       )}

@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { otpEmailContent } from "./otp-email.mjs";
 import tls from "node:tls";
 
 function smtpClient(host, port) {
@@ -84,10 +87,11 @@ export function sendOtpEmail(to, code) {
     await client.command(`MAIL FROM:<${from}>`, 250);
     await client.command(`RCPT TO:<${to}>`, 250, 251);
     await client.command("DATA", 354);
+    const logo = await readFile(path.join(process.cwd(), "public", "offera-mark.png"));
+    const { body } = otpEmailContent(code, logo);
     const message = [
       `From: OfferA <${from}>`, `To: ${to}`, "Subject: Your OfferA verification code",
-      "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "",
-      `Your OfferA verification code is ${code}. It expires in 5 minutes. Do not share this code.`,
+      `Date: ${new Date().toUTCString()}`, "MIME-Version: 1.0", body,
     ].join("\r\n").replace(/^\./gm, "..");
     client.socket.write(`${message}\r\n.\r\n`);
     await client.expect(250);

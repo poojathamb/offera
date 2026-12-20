@@ -1,4 +1,8 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
+
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -15,7 +19,7 @@ const LeafletMap = dynamic(() => import("./leaflet-map"), {
     <div className="flex h-full w-full items-center justify-center bg-[#EDEEF4]">
       <div className="flex flex-col items-center gap-2 text-muted">
         <Loader2 className="animate-spin text-primary" size={22} />
-        <span className="text-xs font-bold">Loading map…</span>
+        <span className="text-xs font-bold"><Localized text={"Loading map…"} /></span>
       </div>
     </div>
   ),
@@ -76,38 +80,34 @@ export default function MapExplorer({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <button
+          <LocalizedElement as="button"
             onClick={requestLocation}
             className="icon-btn h-9 w-9"
             aria-label="Use my location"
             title="Use my location"
           >
             {locating ? <Loader2 size={15} className="animate-spin" /> : <LocateFixed size={15} />}
-          </button>
+          </LocalizedElement>
           <div className="flex rounded-full border border-line bg-paper p-0.5">
             <button
               onClick={() => setView("map")}
               className={`flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[12px] font-bold transition ${view === "map" ? "bg-action text-white shadow" : "text-muted hover:text-primary"}`}
             >
-              <MapIcon size={13} /> Map
-            </button>
+              <MapIcon size={13} />{" "}<Localized text={" Map"} /></button>
             <button
               onClick={() => setView("list")}
               className={`flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[12px] font-bold transition ${view === "list" ? "bg-action text-white shadow" : "text-muted hover:text-primary"}`}
             >
-              <List size={13} /> List
-            </button>
+              <List size={13} />{" "}<Localized text={" List"} /></button>
           </div>
         </div>
       </div>
 
       <div className={`no-scrollbar flex gap-2 overflow-x-auto px-4 py-3 ${compact ? "" : "fade-edge-r"}`}>
-        <button onClick={() => { setCat("all"); setSelectedId(null); }} className={`chip h-8 px-3 text-[12px] ${cat === "all" ? "chip-active" : ""}`}>
-          All
-        </button>
+        <button onClick={() => { setCat("all"); setSelectedId(null); }} className={`chip h-8 px-3 text-[12px] ${cat === "all" ? "chip-active" : ""}`}><Localized text={"All"} /></button>
         {usedCats.map((c) => (
           <button key={c.id} onClick={() => { setCat(c.slug); setSelectedId(null); }} className={`chip h-8 px-3 text-[12px] ${cat === c.slug ? "chip-active" : ""}`}>
-            <CatIcon icon={c.icon} size={13} /> {c.name}
+            <CatIcon icon={c.icon} size={13} /> <Localized text={c.name} />
           </button>
         ))}
       </div>
@@ -138,9 +138,9 @@ export default function MapExplorer({
                   className="absolute inset-x-3 bottom-3 z-[600]"
                 >
                   <div className="card relative flex gap-3 p-3 shadow-[0_20px_50px_-16px_rgba(36,35,42,0.4)]">
-                    <button onClick={() => setSelectedId(null)} className="absolute right-2 top-2 text-muted hover:text-ink" aria-label="Close preview">
+                    <LocalizedElement as="button" onClick={() => setSelectedId(null)} className="absolute right-2 top-2 text-muted hover:text-ink" aria-label="Close preview">
                       <X size={14} />
-                    </button>
+                    </LocalizedElement>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={selected.coverUrl} alt={selected.businessName} className="h-[76px] w-[76px] shrink-0 rounded-xl object-cover" />
                     <div className="min-w-0 flex-1">
@@ -153,21 +153,18 @@ export default function MapExplorer({
                         <span className="line-clamp-1">{selected.address}</span>
                       </p>
                       <p className="mt-1 text-[11px] font-extrabold text-primary">
-                        {selected.activeOffers} active offer{selected.activeOffers === 1 ? "" : "s"}
-                        {selected.distance != null && <span className="text-muted"> · {fmtKm(selected.distance)} away</span>}
+                        {selected.activeOffers}{" "}<Localized text={" active offer"} />{selected.activeOffers === 1 ? "" : "s"}
+                        {selected.distance != null && <span className="text-muted"> · {fmtKm(selected.distance)}{" "}<Localized text={" away"} /></span>}
                       </p>
                       <div className="mt-2 flex gap-2">
-                        <Link href={`/business/${selected.id}`} className="btn-primary btn-sm h-8 flex-1 rounded-lg text-[12px]">
-                          View offers
-                        </Link>
+                        <Link href={`/business/${selected.id}`} className="btn-primary btn-sm h-8 flex-1 rounded-lg text-[12px]"><Localized text={"View offers"} /></Link>
                         <a
                           href={`https://www.google.com/maps/dir/?api=1&destination=${selected.lat},${selected.lng}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn-outline btn-sm h-8 flex-1 rounded-lg text-[12px]"
                         >
-                          <Navigation size={12} /> Navigate
-                        </a>
+                          <Navigation size={12} />{" "}<Localized text={" Navigate"} /></a>
                       </div>
                     </div>
                   </div>
@@ -178,7 +175,7 @@ export default function MapExplorer({
         ) : (
           <div className="h-full space-y-2 overflow-y-auto bg-paper/60 px-3 pb-3">
             {filtered.length === 0 && (
-              <p className="py-10 text-center text-[13px] font-semibold text-muted">No businesses in this category yet.</p>
+              <p className="py-10 text-center text-[13px] font-semibold text-muted"><Localized text={"No businesses in this category yet."} /></p>
             )}
             {filtered.map((m, i) => (
               <BusinessRow key={m.id} m={{ ...m, distanceKm: location ? distanceKm(location.lat, location.lng, m.lat, m.lng) : null }} index={i} />

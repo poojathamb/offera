@@ -1,29 +1,24 @@
-import { db } from "@/db";
-import { claims } from "@/db/schema";
-import { eq } from "@/db/query";
+import { processClaim } from "@/lib/security-policy.mjs";
+import { getMongoDb } from "@/db/query";
 import { handle, ok, readBody, ApiError, requireAuth, str } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
 export const PATCH = handle(async (req, ctx) => {
-  const session = requireAuth(await getSession(req), ["MERCHANT"]);
-  const m = await getMerchantFor(session);
-  const { id } = await ctx.params;
-  const [claim] = await db.select().from(claims).where(eq(claims.id, Number(id)));
-  // Merchant-level data isolation: only claims of the signed-in business.
-  if (!claim || !m || claim.merchantId !== m.id) throw new ApiError("Claim not found.", 404);
-  if (claim.status !== "PENDING") throw new ApiError(`This claim is already ${claim.status.toLowerCase()}.`, 409);
-
-  const b = await readBody(req);
+  const session = requireAuth(await getSession(req, ["MERCHANT"]), ["MERCHANT"]);
+  const merchant = await getMerchantFor(session);
+  const id = Number((await ctx.params).id);
+  if (!merchant || !Number.isSafeInteger(id)) throw new ApiError("Claim not found.", 404);
+  const body = await readBody(req);
   let update;
-  if (b.action === "redeem") {
-    update = { status: "REDEEMED", redeemedAt: new Date() };
-  } else if (b.action === "reject") {
-    update = { status: "REJECTED", rejectionReason: str(b.reason, { min: 4, max: 200, label: "Rejection reason" }) };
-  } else {
-    throw new ApiError("Unknown action.");
+  if (body.action === "redeem") update = { status: "REDEEMED", redeemedAt: new Date() };
+  else if (body.action === "reject") update = { status: "REJECTED", rejectionReason: str(body.reason, { min: 4, max: 200, label: "Rejection reason" }) };
+  else throw new ApiError("Unknown action.");
+  const coll = (await getMongoDb()).collection("claims");
+  const row = await processClaim(coll, id, merchant.id, update);
+  if (!row) {
+    const exists = await coll.findOne({ id, merchantId: merchant.id }, { projection: { status: 1 } });
+    throw new ApiError(exists ? "This claim has already been processed." : "Claim not found.", exists ? 409 : 404);
   }
-  const [row] = await db.update(claims).set(update).where(eq(claims.id, claim.id)).returning();
   return ok({ claim: row });
 });

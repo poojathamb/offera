@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // Configurable API base — supports Capacitor builds pointing at a remote host.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "";
 
-export async function api(path, { method = "GET", body, headers = {}, formData } = {}) {
+export async function api(path, { method = "GET", body, headers = {}, formData, csrfRetry = true } = {}) {
+  if (typeof document !== "undefined" && method !== "GET" && !document.cookie.split("; ").some(v => v.startsWith("dl_csrf="))) {
+    await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "same-origin" });
+  }
   const csrf = typeof document !== "undefined" ? document.cookie.split("; ").find((v) => v.startsWith("dl_csrf="))?.split("=")[1] : "";
   const opts = { method, headers: { ...headers, ...(csrf ? { "x-csrf-token": csrf } : {}) }, credentials: "same-origin" };
   if (formData) opts.body = formData;
@@ -17,6 +20,11 @@ export async function api(path, { method = "GET", body, headers = {}, formData }
   try {
     json = await res.json();
   } catch {}
+  if (res.status === 403 && json?.error === "Security token missing or expired. Refresh and try again." && csrfRetry && method !== "GET") {
+    // The server rejects CSRF before executing the mutation, so this retry is safe.
+    await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "same-origin", cache: "no-store" });
+    return api(path, { method, body, headers, formData, csrfRetry: false });
+  }
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith("/auth/") && typeof window !== "undefined") emitAuthChanged();
     const err = new Error(json?.error || `Request failed (${res.status})`);
@@ -29,6 +37,7 @@ export async function api(path, { method = "GET", body, headers = {}, formData }
 
 export function useFetch(path, deps = []) {
   const [data, setData] = useState(null);
+  const [dataPath, setDataPath] = useState(null);
   const [loading, setLoading] = useState(!!path);
   const [error, setError] = useState(null);
   const tick = useRef(0);
@@ -43,7 +52,7 @@ export function useFetch(path, deps = []) {
     setError(null);
     try {
       const json = await api(path);
-      if (id === tick.current) setData(json);
+      if (id === tick.current) { setData(json); setDataPath(path); }
     } catch (e) {
       if (id === tick.current) setError(e);
     } finally {
@@ -51,9 +60,10 @@ export function useFetch(path, deps = []) {
     }
   }, [path]);
   useEffect(() => {
-    load();
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
   }, [load, ...deps]);
-  return { data, loading, error, reload: load, setData };
+  return { data, dataPath, loading, error, reload: load, setData };
 }
 
 let authPromise = null;
@@ -75,7 +85,7 @@ export function useAuth() {
     return json;
   }, []);
   useEffect(() => {
-    load();
+    const frame = requestAnimationFrame(() => load());
     const refresh = () => load(true);
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") refresh();
@@ -88,6 +98,7 @@ export function useAuth() {
     document.addEventListener("visibilitychange", refreshWhenVisible);
     window.addEventListener("storage", refreshFromOtherTab);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener(AUTH_CHANGED_EVENT, refresh);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refreshWhenVisible);

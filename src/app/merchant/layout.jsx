@@ -1,4 +1,6 @@
 "use client";
+import { Localized } from "@/components/localized";
+
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Tags, Ticket, CreditCard, Store, Clock } from "lucide-react";
 import { DashShell } from "@/components/dash";
@@ -27,12 +29,12 @@ export default function MerchantLayout({ children }) {
           <Clock size={17} className="mt-0.5 shrink-0 text-blue-600" />
           <div>
             <p className="text-[13.5px] font-extrabold text-blue-800">
-              {merchant.status === "PENDING" ? "Your business is awaiting admin verification" : `Your business is ${merchant.status.toLowerCase()}`}
+              {merchant.status === "PENDING" ? <Localized text={"Your business is awaiting admin verification"} /> : `Your business is ${merchant.status.toLowerCase()}`}
             </p>
             <p className="text-[12px] font-semibold leading-relaxed text-blue-700">
               {merchant.status === "PENDING"
-                ? "You can explore the dashboard now. Publishing offers unlocks as soon as our team verifies your business — usually within a day."
-                : "Contact support@dealora.in to resolve this. Your offers are hidden from customers meanwhile."}
+                ? <Localized text={"You can explore the dashboard now. Publishing offers unlocks as soon as our team verifies your business — usually within a day."} />
+                : <Localized text={"Contact support@dealora.in to resolve this. Your offers are hidden from customers meanwhile."} />}
             </p>
           </div>
         </div>

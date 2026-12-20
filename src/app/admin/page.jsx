@@ -1,4 +1,7 @@
 "use client";
+import { LocalizedElement } from "@/components/localized";
+
+import { Localized } from "@/components/localized";
 import { useState } from "react";
 import Link from "next/link";
 import { Users, Store, BadgeCheck, Tags, Clock, CheckCircle2, Ticket, Flame, IndianRupee, Eye } from "lucide-react";
@@ -80,29 +83,29 @@ export default function AdminOverview() {
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Approval queue" sub="Oldest submissions reviewed first" action={<Link href="/admin/offers" className="text-[12px] font-extrabold text-primary">All offers →</Link>}>
+        <ChartCard title="Approval queue" sub="Oldest submissions reviewed first" action={<Link href="/admin/offers" className="text-[12px] font-extrabold text-primary"><Localized text={"All offers →"} /></Link>}>
           {loading && !data ? <Busy /> : (
             <div className="space-y-3">
-              {(data?.pendingOffers || []).length === 0 && <p className="py-6 text-center text-[12.5px] font-semibold text-muted">Queue is clear 🎉</p>}
+              {(data?.pendingOffers || []).length === 0 && <p className="py-6 text-center text-[12.5px] font-semibold text-muted"><Localized text={"Queue is clear 🎉"} /></p>}
               {(data?.pendingOffers || []).map((o) => (
                 <div key={o.id} className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={o.imageUrl} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-[12.5px] font-bold text-ink">{o.title}</p>
-                    <p className="text-[10.5px] font-semibold text-muted">{o.merchant.businessName} · {o.category.name}</p>
+                    <p className="text-[10.5px] font-semibold text-muted">{o.merchant.businessName} · <Localized text={o.category.name} /></p>
                   </div>
                   <DiscountBadge offer={o} className="hidden shrink-0 px-1.5 text-[9.5px] sm:inline-flex" />
                   <div className="flex shrink-0 gap-1.5">
-                    <button onClick={() => approve(o)} disabled={busyId === o.id} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100">Approve</button>
-                    <button onClick={() => { setReject(o); setReason(""); }} disabled={busyId === o.id} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-rose-50 px-3 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100">Reject</button>
+                    <button onClick={() => approve(o)} disabled={busyId === o.id} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100">{<Localized text={"Approve"} />}</button>
+                    <button onClick={() => { setReject(o); setReason(""); }} disabled={busyId === o.id} className="h-8 min-h-11 sm:min-h-8 cursor-pointer rounded-full bg-rose-50 px-3 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100">{<Localized text={"Reject"} />}</button>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </ChartCard>
-        <ChartCard title="Latest claims" sub="Across all businesses" action={<Link href="/admin/claims" className="text-[12px] font-extrabold text-primary">All claims →</Link>}>
+        <ChartCard title="Latest claims" sub="Across all businesses" action={<Link href="/admin/claims" className="text-[12px] font-extrabold text-primary"><Localized text={"All claims →"} /></Link>}>
           {loading && !data ? <Busy /> : (
             <div className="space-y-2.5">
               {(data?.recentClaims || []).map((c) => (
@@ -124,11 +127,11 @@ export default function AdminOverview() {
         <div className="space-y-4 p-5">
           <p className="text-[13px] font-bold text-ink">{reject?.title}</p>
           <Field label="Reason (shared with merchant)">
-            <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Discount terms are unclear — please specify exclusions." maxLength={300} />
+            <LocalizedElement as="textarea" className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Discount terms are unclear — please specify exclusions." maxLength={300} />
           </Field>
           <div className="flex gap-2.5">
-            <button className="btn-outline flex-1" onClick={() => setReject(null)}>Cancel</button>
-            <button className="btn-danger h-11 flex-1 rounded-full" onClick={doReject}>Reject offer</button>
+            <button className="btn-outline flex-1" onClick={() => setReject(null)}>{<Localized text={"Cancel"} />}</button>
+            <button className="btn-danger h-11 flex-1 rounded-full" onClick={doReject}>{<Localized text={"Reject offer"} />}</button>
           </div>
         </div>
       </Modal>

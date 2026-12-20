@@ -1,7 +1,5 @@
 import Link from "next/link";
 
-const COBALT = "#2454C5";
-
 function PriceTagSymbol({ className = "" }) {
   return (
     <svg
@@ -14,7 +12,7 @@ function PriceTagSymbol({ className = "" }) {
     >
       <path
         d="M8 4.5h17.6L43.5 22.4 21.9 44 4 26.1V8.5a4 4 0 0 1 4-4Z M12 9.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5Z"
-        fill={COBALT}
+        fill="currentColor"
         fillRule="evenodd"
         clipRule="evenodd"
       />
@@ -25,12 +23,12 @@ function PriceTagSymbol({ className = "" }) {
 export function OfferALogo({ light = false, small = false, className = "" }) {
   return (
     <Link href="/" aria-label="OfferA home" className={`inline-flex shrink-0 items-center ${className}`}>
-      <PriceTagSymbol className={small ? "h-8 w-8" : "h-10 w-10 sm:hidden"} />
+      <PriceTagSymbol className={small ? "h-8 w-8 text-primary" : "hidden"} />
       {!small && (
         <svg
           role="img"
           aria-label="OfferA"
-          className="hidden h-10 w-auto sm:block"
+          className="block h-9 w-auto text-primary sm:h-10"
           viewBox="0 0 150 48"
           xmlns="http://www.w3.org/2000/svg"
           focusable="false"
@@ -38,7 +36,7 @@ export function OfferALogo({ light = false, small = false, className = "" }) {
           <title>OfferA</title>
           <path
             d="M8 4.5h17.6L43.5 22.4 21.9 44 4 26.1V8.5a4 4 0 0 1 4-4Z M12 9.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5Z"
-            fill={COBALT}
+            fill="currentColor"
             fillRule="evenodd"
             clipRule="evenodd"
           />
@@ -49,9 +47,8 @@ export function OfferALogo({ light = false, small = false, className = "" }) {
             fontSize="26"
             fontWeight="600"
             letterSpacing="-1.2"
-            fill={light ? "#FFFFFF" : "#171717"}
-          >
-            Offer<tspan fill={COBALT}>A</tspan>
+            fill={light ? "#FFFFFF" : "var(--color-ink)"}
+          >Offer<tspan fill="currentColor">A</tspan>
           </text>
         </svg>
       )}

@@ -10,7 +10,10 @@
     "db:migrate": "node scripts/migrate-security.mjs",
     "db:migrate:visits": "node scripts/migrate-visits.mjs",
     "admin:bootstrap": "node scripts/bootstrap-admin.mjs",
-    "seed:dev": "node scripts/seed-dev.mjs"
+    "seed:dev": "node scripts/seed-dev.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "db:security-indexes": "node scripts/security-indexes.mjs",
+    "test:replica": "node --experimental-transform-types --test scripts/test-replica.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

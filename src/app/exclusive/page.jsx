@@ -1,4 +1,5 @@
 "use client";
+import { Localized } from "@/components/localized";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Crown, BellRing, ArrowRight } from "lucide-react";
@@ -25,12 +26,9 @@ export default function ExclusivePage() {
         >
           <Crown size={130} className="absolute -right-6 -top-8 opacity-10" />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-surface/10 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.16em] backdrop-blur">
-            <Crown size={11} /> Curated by OfferA
-          </span>
-          <h1 className="mt-3 text-[26px] font-extrabold tracking-tight sm:text-[34px]">Exclusive deals, handpicked weekly.</h1>
-          <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed text-white/80">
-            Our team verifies every featured offer in {city.name} — the best discounts from businesses customers love.
-          </p>
+            <Crown size={11} />{" "}<Localized text={" Curated by OfferA"} /></span>
+          <h1 className="mt-3 text-[26px] font-extrabold tracking-tight sm:text-[34px]">{<Localized text={"Exclusive deals, handpicked weekly."} />}</h1>
+          <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed text-white/80"><Localized text={"Our team verifies every featured offer in "} />{" "}{city.name}{" "}<Localized text={" — the best discounts from businesses customers love."} /></p>
         </motion.div>
 
         <div className="mt-6">
@@ -57,12 +55,11 @@ export default function ExclusivePage() {
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary"><BellRing size={19} /></span>
             <div>
-              <p className="text-[14px] font-bold text-ink">Never miss an exclusive drop</p>
-              <p className="text-[12px] font-semibold text-muted">Turn on featured-offer alerts in your notification preferences.</p>
+              <p className="text-[14px] font-bold text-ink"><Localized text={"Never miss an exclusive drop"} /></p>
+              <p className="text-[12px] font-semibold text-muted"><Localized text={"Turn on featured-offer alerts in your notification preferences."} /></p>
             </div>
           </div>
-          <Link href="/profile?tab=settings" className="btn-primary btn-sm shrink-0">
-            Manage alerts <ArrowRight size={13} />
+          <Link href="/profile?tab=settings" className="btn-primary btn-sm shrink-0"><Localized text={"Manage alerts "} />{" "}<ArrowRight size={13} />
           </Link>
         </div>
       </div>
