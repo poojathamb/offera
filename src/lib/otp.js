@@ -21,7 +21,7 @@ export async function sendEmailOtp(email, purpose = "registration", subjectId = 
   }
   const code = String(crypto.randomInt(100000, 1000000));
   try {
-    await sendOtpEmail(email, code);
+    await sendOtpEmail(email, code, purpose.startsWith("reset-"));
   } catch (error) {
     console.error("OTP email delivery failed:", error.message);
     throw new ApiError("Unable to send verification code. Please try again.", 503);

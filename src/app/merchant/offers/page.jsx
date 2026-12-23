@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -73,7 +74,7 @@ export default function MerchantOffers() {
             <div key={o.id} className="card p-4">
               <div className="flex flex-wrap items-center gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={o.imageUrl} alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
+                <img {...imageProps(o.imageUrl, 96)} decoding="async" alt="" className="h-16 w-24 shrink-0 rounded-xl object-cover" />
                 <div className="min-w-0 flex-1 basis-52">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusPill status={expired ? "EXPIRED" : o.status} />

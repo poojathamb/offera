@@ -1,3 +1,4 @@
+import { cloudinaryConfigured } from "@/lib/cloudinary.mjs";
 import { db, getMongoDb } from "@/db";
 import { users, merchants, offers, claims, cities, categories, auditLogs, subscriptions } from "@/db/schema";
 import { and, eq, gte, lte, ilike, or, desc, sql } from "@/db/query";
@@ -9,6 +10,8 @@ import { PLAN_DEFAULTS } from "@/lib/constants";
 
 export const runtime = "nodejs";
 
+const hasCustomerPhone = ({ customerPhone }) => typeof customerPhone === "string" && customerPhone.trim() !== "" && !customerPhone.startsWith("deleted-");
+
 export const GET = handle(async (req, ctx) => {
   await ensureSeeded();
   const session = requireAuth(await getSession(req), ["ADMIN"]);
@@ -18,7 +21,7 @@ export const GET = handle(async (req, ctx) => {
 
   switch (resource) {
     case "stats": {
-      const phones = await db.select({ p: claims.customerPhone }).from(claims).groupBy(claims.customerPhone);
+      const phones = await db.select({ customerPhone: claims.customerPhone }).from(claims).groupBy(claims.customerPhone);
       const ms = await db.select({ status: merchants.status, verified: merchants.verified }).from(merchants);
       const os = await db.select({ status: offers.status, startsAt: offers.startsAt, expiresAt: offers.expiresAt }).from(offers);
       const cs = await db.select({ status: claims.status }).from(claims);
@@ -28,7 +31,7 @@ export const GET = handle(async (req, ctx) => {
       const recentClaims = await claimQuery().orderBy(desc(claims.claimedAt)).limit(6);
       return ok({
         stats: {
-          customers: phones.filter((x) => !x.p.startsWith("deleted-")).length,
+          customers: phones.filter(hasCustomerPhone).length,
           merchants: ms.length,
           verifiedMerchants: ms.filter((m) => m.verified).length,
           pendingMerchants: ms.filter((m) => m.status === "PENDING").length,
@@ -99,7 +102,7 @@ export const GET = handle(async (req, ctx) => {
       const rows = await claimQuery().orderBy(desc(claims.claimedAt)).limit(2000);
       const byPhone = new Map();
       for (const r of rows) {
-        if (r.customerPhone.startsWith("deleted-")) continue;
+        if (!hasCustomerPhone(r)) continue;
         const cur = byPhone.get(r.customerPhone) || { phone: r.customerPhone, name: r.customerName, claims: 0, redeemed: 0, rejected: 0, lastClaim: r.claimedAt, businesses: new Set() };
         cur.claims++;
         if (r.status === "REDEEMED") cur.redeemed++;
@@ -128,14 +131,14 @@ export const GET = handle(async (req, ctx) => {
         paymentsEnabled: await getSetting("paymentsEnabled", false),
         razorpayConfigured: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
         fcmConfigured: !!process.env.FCM_SERVER_KEY,
-        cloudinaryConfigured: !!process.env.CLOUDINARY_URL,
+        cloudinaryConfigured: cloudinaryConfigured(),
       });
     }
     case "fraud": {
       const rows = await claimQuery().orderBy(desc(claims.claimedAt)).limit(2000);
       const byPhone = new Map();
       for (const r of rows) {
-        if (r.customerPhone.startsWith("deleted-")) continue;
+        if (!hasCustomerPhone(r)) continue;
         const cur = byPhone.get(r.customerPhone) || { phone: r.customerPhone, name: r.customerName, total: 0, day: 0, rejected: 0, offers: [] };
         cur.total++;
         if (Date.now() - new Date(r.claimedAt).getTime() < 86400000) cur.day++;

@@ -57,13 +57,14 @@ export default function AdminLoginPage() {
         </> : <form onSubmit={submit} className="space-y-4">
           {!challenge ? <>
             <label className="block"><span className="label">{t("Username")}</span><input className="input" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
-            <label className="block"><span className="label">{t("Password")}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+            <label className="block"><span className="label">{t("Password")}</span><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label><a className="block text-right text-sm font-bold text-green-800 hover:underline" href="/forgot-password?role=admin"><Localized text="Forgot password?" /></a>
           </> : <>
             {setup?.enrollment && <div className="space-y-2 text-sm text-muted">
               <p><Localized text={"Add this secret to your authenticator app, then enter its six-digit code."} /></p>
               <p className="select-all break-all rounded-lg bg-paper p-3 font-mono text-ink">{setup.secret}</p>
               <a href={setup.uri} className="font-bold text-primary"><Localized text={"Open authenticator"} /></a>
             </div>}
+            {!setup && <p className="text-sm text-muted">Enter the latest six-digit sign-in code from your email. You will use your authenticator app on the next screen.</p>}
             <label className="block"><span className="label">{setup ? <Localized text={"Authenticator or recovery code"} /> : <Localized text={"Email verification code"} />}</span>
               <input className="input" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.trim())} required /></label>
           </>}

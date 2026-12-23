@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { LocalizedElement } from "@/components/localized";
 
 import { Localized } from "@/components/localized";
@@ -98,7 +99,7 @@ export function MerchantsSection() {
         {view && (
           <div className="p-5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={view.coverUrl} alt="" className="h-40 w-full rounded-2xl object-cover" />
+            <img {...imageProps(view.coverUrl, 1200, "(max-width: 680px) 100vw, 640px")} decoding="async" alt="" className="h-40 w-full rounded-2xl object-cover" />
             <Link href={`/admin/merchants/${view.id}`} className="btn-outline btn-sm mt-4"><Localized text={"Visit history & edit profile"} /></Link>
             <div className="mt-4 grid gap-2 text-[13px] font-semibold text-muted sm:grid-cols-2">
               <p><span className="font-extrabold text-ink"><Localized text={"Owner:"} /></span> {view.ownerName}</p>
@@ -187,7 +188,7 @@ export function OffersSection() {
             <div key={o.id} className="card p-4">
               <div className="flex flex-wrap items-center gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={o.imageUrl} alt="" className="h-16 w-24 shrink-0 cursor-pointer rounded-xl object-cover" onClick={() => setPreview(o)} />
+                <img {...imageProps(o.imageUrl, 96)} decoding="async" alt="" className="h-16 w-24 shrink-0 cursor-pointer rounded-xl object-cover" onClick={() => setPreview(o)} />
                 <div className="min-w-0 flex-1 basis-56">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusPill status={expired ? "EXPIRED" : o.status} />
@@ -232,7 +233,7 @@ export function OffersSection() {
         {preview && (
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview.imageUrl} alt="" className="h-52 w-full object-cover" />
+            <img {...imageProps(preview.imageUrl, 1200, "(max-width: 680px) 100vw, 640px")} decoding="async" alt="" className="h-52 w-full object-cover" />
             <div className="p-5">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill status={preview.status} />

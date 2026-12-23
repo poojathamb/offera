@@ -1,5 +1,6 @@
 "use client";
 
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 
 import { useEffect, useMemo, useState } from "react";
@@ -537,7 +538,7 @@ export default function HomePage() {
 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
 
-                    <img src={o.imageUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                    <img {...imageProps(o.imageUrl, 48)} decoding="async" alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
 
                     <div className="min-w-0 flex-1">
 

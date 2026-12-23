@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { LocalizedElement } from "@/components/localized";
 
 import { Localized } from "@/components/localized";
@@ -90,7 +91,7 @@ export default function AdminOverview() {
               {(data?.pendingOffers || []).map((o) => (
                 <div key={o.id} className="flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={o.imageUrl} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
+                  <img {...imageProps(o.imageUrl, 64)} decoding="async" alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-[12.5px] font-bold text-ink">{o.title}</p>
                     <p className="text-[10.5px] font-semibold text-muted">{o.merchant.businessName} · <Localized text={o.category.name} /></p>

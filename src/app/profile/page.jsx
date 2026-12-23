@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 import { AccountProfile } from "@/components/account-profile";
 import { Suspense, useEffect, useState } from "react";
@@ -25,7 +26,7 @@ function ClaimCard({ c, index }) {
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.05, 0.3) }} className="card p-4">
       <div className="flex items-start gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c.offerImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+        <img {...imageProps(c.offerImage, 64)} decoding="async" alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="line-clamp-1 text-[13.5px] font-bold text-ink">{c.offerTitle}</p>

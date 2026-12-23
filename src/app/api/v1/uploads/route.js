@@ -1,3 +1,4 @@
+import { uploadImage, cloudinaryConfigured } from "@/lib/cloudinary.mjs";
 import { mkdir, writeFile, readFile } from "fs/promises";
 import path from "path";
 import { handle, ok, ApiError, requireAuth, rateLimit, clientIp } from "@/lib/http";
@@ -8,8 +9,6 @@ export const runtime = "nodejs";
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const dir = () => path.join(process.cwd(), "uploads");
 
-// Local upload store with Cloudinary-compatible response shape. When
-// CLOUDINARY_URL is configured, swap this handler for the Cloudinary REST API.
 export const POST = handle(async (req) => {
   requireAuth(await getSession(req), ["MERCHANT", "ADMIN"]);
   await rateLimit(`upload:${clientIp(req)}`, 20, 60000);
@@ -25,6 +24,18 @@ export const POST = handle(async (req) => {
   const isPng = buf[0] === 0x89 && buf[1] === 0x50;
   const isWebp = buf.slice(8, 12).toString() === "WEBP";
   if (!isJpeg && !isPng && !isWebp) throw new ApiError("File content does not match a valid image.");
+  if (process.env.CLOUDINARY_URL) {
+    if (!cloudinaryConfigured()) throw new ApiError("Image hosting is not configured correctly.", 503);
+    try {
+      return ok({ url: await uploadImage(file) }, 201);
+    } catch (error) {
+      console.error("Cloudinary upload failed", error.cloudinaryStatus ?? error.name);
+      if (error.cloudinaryStatus === 403) {
+        throw new ApiError("Image hosting denied the upload. Ask the site administrator to check Cloudinary permissions.", 503);
+      }
+      throw new ApiError("Cloudinary could not save this image. Please try again.", 502);
+    }
+  }
   const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   await mkdir(dir(), { recursive: true });
   await writeFile(path.join(dir(), name), buf);

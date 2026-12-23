@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { LocalizedElement } from "@/components/localized";
 
 import { Localized } from "@/components/localized";
@@ -142,7 +143,7 @@ export default function MapExplorer({
                       <X size={14} />
                     </LocalizedElement>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={selected.coverUrl} alt={selected.businessName} className="h-[76px] w-[76px] shrink-0 rounded-xl object-cover" />
+                    <img {...imageProps(selected.coverUrl, 80)} decoding="async" alt={selected.businessName} className="h-[76px] w-[76px] shrink-0 rounded-xl object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1 pr-4 text-[13.5px] font-bold text-ink">
                         <span className="truncate">{selected.businessName}</span>

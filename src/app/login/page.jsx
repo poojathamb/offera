@@ -70,7 +70,7 @@ function CustomerLoginContent() {
           <p className="mt-1 text-[13px] font-semibold text-muted"><Localized text={"Use the email address linked to your OfferA account."} /></p>
           {!challenge ? <form onSubmit={submit} className="mt-5 space-y-3.5">
             <div><label className="label">{<Localized text={"Email address"} />}</label><LocalizedElement as="input" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required /></div>
-            <div><label className="label">{<Localized text={"Password"} />}</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></div>
+            <div><label className="label">{<Localized text={"Password"} />}</label><input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></div><a className="block text-right text-sm font-bold text-green-800 hover:underline" href="/forgot-password?role=customer"><Localized text="Forgot password?" /></a>
             {error && <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-bold text-rose-600">{error}</p>}
             <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : <LockKeyhole size={15} />}{" "}<Localized text={" Sign in"} /></button>
           </form> : <form onSubmit={verify} className="mt-5 space-y-3.5">

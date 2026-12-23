@@ -1,5 +1,6 @@
 import { createCsrfToken, verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
 import { createAdminChallenge, adminSetup, completeAdminMfa, challengeCookie, challengeOptions } from "@/lib/admin-mfa";
+import { recoverPassword } from "@/lib/password-recovery";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { customers, users, merchants, cities, categories } from "@/db/schema";
@@ -81,11 +82,12 @@ export const GET = handle(async (req, ctx) => {
 
 export const POST = handle(async (req, ctx) => {
   const { action } = await ctx.params;
-  if (!["logout", "admin-mfa-setup", "admin-mfa-verify", "customer-login", "merchant-login", "admin-login", "login", "customer-register", "customer-otp", "login-otp", "merchant-register", "register", "change-password"].includes(action)) throw new ApiError("Not found", 404);
+  if (!["forgot-password", "reset-password", "logout", "admin-mfa-setup", "admin-mfa-verify", "customer-login", "merchant-login", "admin-login", "login", "customer-register", "customer-otp", "login-otp", "merchant-register", "register", "change-password"].includes(action)) throw new ApiError("Not found", 404);
   if (action === "logout") return clearSessionCookies(NextResponse.json({ ok: true }), req);
   await ensureSeeded();
   await rateLimit(`${action}:${clientIp(req)}`, action.includes("login") ? 10 : 5, action.includes("login") ? 5 * 60000 : 10 * 60000);
   const b = await readBody(req);
+  if (action === "forgot-password" || action === "reset-password") return recoverPassword(action, b);
   if (action === "admin-mfa-setup") return ok(await adminSetup(req));
   if (action === "admin-mfa-verify") {
     const { user, recoveryCodes } = await completeAdminMfa(req, String(b.code || "").trim());

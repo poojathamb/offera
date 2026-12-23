@@ -81,16 +81,16 @@ export function checkMailConnection() {
   return withSmtp(async () => {});
 }
 
-export function sendOtpEmail(to, code) {
+export function sendOtpEmail(to, code, reset = false) {
   if (!/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(to)) throw new Error("Invalid recipient.");
   return withSmtp(async (client, from) => {
     await client.command(`MAIL FROM:<${from}>`, 250);
     await client.command(`RCPT TO:<${to}>`, 250, 251);
     await client.command("DATA", 354);
     const logo = await readFile(path.join(process.cwd(), "public", "offera-mark.png"));
-    const { body } = otpEmailContent(code, logo);
+    const { body } = otpEmailContent(code, logo, reset);
     const message = [
-      `From: OfferA <${from}>`, `To: ${to}`, "Subject: Your OfferA verification code",
+      `From: OfferA <${from}>`, `To: ${to}`, reset ? "Subject: Your OfferA password reset code" : "Subject: Your OfferA verification code",
       `Date: ${new Date().toUTCString()}`, "MIME-Version: 1.0", body,
     ].join("\r\n").replace(/^\./gm, "..");
     client.socket.write(`${message}\r\n.\r\n`);

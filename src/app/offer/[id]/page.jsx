@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { LocalizedElement } from "@/components/localized";
 
 import { Localized } from "@/components/localized";
@@ -79,7 +80,7 @@ export default function OfferPage() {
                   <div ref={gallery} className="flex snap-x snap-mandatory overflow-x-auto no-scrollbar">
                     {(offer.photos || [offer.imageUrl]).map((url, index) => (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img key={index} src={url} alt={offer.title} loading={index ? "lazy" : "eager"} className="aspect-[16/10] w-full shrink-0 snap-center object-cover" />
+                      <img key={index} {...imageProps(url, 1600, "(max-width: 1024px) 100vw, 800px")} decoding="async" alt={offer.title} loading={index ? "lazy" : "eager"} className="aspect-[16/10] w-full shrink-0 snap-center object-cover" />
                     ))}
                   </div>
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14102e]/40 via-transparent to-transparent" />

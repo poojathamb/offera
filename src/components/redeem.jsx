@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 import { useState } from "react";
 import { motion } from "framer-motion";
@@ -72,7 +73,7 @@ export default function RedeemModal({ offer, open, onClose }) {
         <form onSubmit={submit} className="p-5">
           <div className="flex gap-3 rounded-2xl bg-paper p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={offer.imageUrl} alt={offer.title} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+            <img {...imageProps(offer.imageUrl, 64)} decoding="async" alt={offer.title} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wide text-primary">{offer.merchant?.businessName}</p>
               <p className="mt-0.5 line-clamp-2 text-[13.5px] font-bold leading-snug text-ink">{offer.title}</p>

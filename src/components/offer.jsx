@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 
 import Link from "next/link";
@@ -50,7 +51,7 @@ export function OfferCard({ offer, index = 0 }) {
           <Link href={`/offer/${offer.id}`} aria-label={`${offer.title} at ${offer.merchant?.businessName || "local business"}`} className="absolute inset-0 block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={offer.imageUrl}
+            {...imageProps(offer.imageUrl, 800, "(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 300px")} decoding="async"
             alt={offer.title}
             width="640"
             height="480"
@@ -117,10 +118,10 @@ export function OfferGrid({ offers, loading, skeletons = 6, emptyTitle = "No off
 export function BusinessAvatar({ m, size = "h-11 w-11", text = "text-sm" }) {
   return m.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={m.logoUrl} alt={m.businessName} className={`${size} shrink-0 rounded-xl object-cover`} />
+    <img {...imageProps(m.logoUrl, 80)} decoding="async" alt={m.businessName} className={`${size} shrink-0 rounded-xl object-cover`} />
   ) : m.coverUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={m.coverUrl} alt={m.businessName} className={`${size} shrink-0 rounded-xl object-cover`} />
+    <img {...imageProps(m.coverUrl, 80)} decoding="async" alt={m.businessName} className={`${size} shrink-0 rounded-xl object-cover`} />
   ) : (
     <span className={`${size} ${text} flex shrink-0 items-center justify-center rounded-xl bg-primary-soft font-extrabold text-primary`}>
       {initials(m.businessName)}

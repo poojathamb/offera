@@ -1,4 +1,5 @@
 "use client";
+import { imageProps } from "@/lib/image-delivery.mjs";
 import { LocalizedElement } from "@/components/localized";
 
 import { Localized } from "@/components/localized";
@@ -38,7 +39,7 @@ export function ImageUpload({ value, onChange, label = "Offer image" }) {
         <button type="button" onClick={() => fileRef.current?.click()} className="relative flex h-20 w-28 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-paper transition hover:border-primary/50">
           {value ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={value} alt="" className="h-full w-full object-cover" />
+            <img {...imageProps(value, 112)} decoding="async" alt="" className="h-full w-full object-cover" />
           ) : (
             <ImagePlus size={20} className="text-muted" />
           )}
@@ -170,7 +171,7 @@ export default function OfferForm({ merchant, initial, onSaved }) {
             {f.photos.map((url, index) => (
               <div key={url} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt={index ? "Photo " + (index + 1) : "Cover photo"} className="h-20 w-24 rounded-xl object-cover" />
+                <img {...imageProps(url, 96)} decoding="async" alt={index ? "Photo " + (index + 1) : "Cover photo"} className="h-20 w-24 rounded-xl object-cover" />
                 <button type="button" disabled={uploading || busy} aria-label={"Remove photo " + (index + 1)}
                   onClick={() => set("photos", f.photos.filter((_, i) => index !== i))}
                   className="absolute right-1 top-1 h-7 w-7 rounded-full bg-surface text-ink">×</button>

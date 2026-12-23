@@ -9,6 +9,10 @@ async function getDatabase() {
   databasePromise ??= client.connect().then((connected) => {
     const databaseName = new URL(databaseUrl).pathname.slice(1) || "offera";
     return connected.db(databaseName);
+  }).catch((error) => {
+    // Let the next request reconnect after a failed initial connection.
+    databasePromise = undefined;
+    throw error;
   });
   return databasePromise;
 }
