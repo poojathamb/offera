@@ -8,7 +8,7 @@ import { VisitControls } from "./visit-sharing";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, MapPin, ChevronDown, UserRound, Home, Crown, Check, Store, LayoutDashboard, LogOut, Sparkles, TicketPercent, Megaphone, Info } from "lucide-react";
+import { Bell, MapPin, ChevronDown, UserRound, Home, Crown, Check, Store, LayoutDashboard, Sparkles, TicketPercent, Megaphone, Info } from "lucide-react";
 import { useApp } from "@/components/store";
 import { Logo, Modal, ThemeControl, LanguageSelector } from "@/components/ui";
 import { api, readLS, writeLS, useAuth } from "@/lib/client";
@@ -164,8 +164,7 @@ export function CityPicker({ compact = false }) {
 
 export function TopNav() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
   const role = loading ? null : user?.role || null;
   const portalRole = role === "MERCHANT" || role === "ADMIN";
   const dashboardHref = role === "ADMIN" ? "/admin" : "/merchant";
@@ -175,11 +174,7 @@ export function TopNav() {
     { href: "/near", label: "Near Me" },
     { href: "/exclusive", label: "Exclusive" },
   ];
-  const { toast, t } = useApp();
-  const signOut = async () => {
-    if (!(await logout())) return toast("Sign-out failed. Please try again.", "error");
-    router.replace("/");
-  };
+  const { t } = useApp();
   return (
     <header className="pt-safe sticky top-0 z-[100] border-b border-line bg-surface/85 backdrop-blur-lg">
       <div className="container-app flex h-14 items-center justify-between gap-1 sm:h-16 sm:gap-2">
@@ -196,7 +191,6 @@ export function TopNav() {
           )}
         </div>
         <div className="flex items-center gap-1 sm:gap-2">
-          {!loading && !portalRole && <CityPicker compact />}
           {!loading && <NotificationBell scope={role === "MERCHANT" || role === "ADMIN" ? "server" : "customer"} />}
           <LanguageSelector />
           {!loading && <div className="hidden sm:block"><ThemeControl /></div>}
@@ -205,26 +199,13 @@ export function TopNav() {
               <Link href={dashboardHref} aria-label={dashboardLabel} className="btn-primary btn-sm">
                 <LayoutDashboard size={14} /><span className="hidden sm:inline">{dashboardLabel}</span>
               </Link>
-              <LocalizedElement as="button"
-                type="button"
-                onClick={signOut}
-                className="icon-btn md:hidden"
-                aria-label="Logout"
-                title="Logout"
-              >
-                <LogOut size={16} />
-              </LocalizedElement>
-              <button type="button" onClick={signOut} className="btn-outline btn-sm hidden md:inline-flex"><LogOut size={14} />{<Localized text={"Logout"} />}</button>
+
             </>
           ) : !loading && role === "CUSTOMER" ? (
             <>
               <Link href="/profile" className="btn-outline btn-sm hidden md:inline-flex">
                 <UserRound size={14} />{" "}<Localized text={" My Profile"} /></Link>
-              <LocalizedElement as="button" type="button" onClick={signOut} className="icon-btn md:hidden" aria-label="Logout" title="Logout">
-                <LogOut size={16} />
-              </LocalizedElement>
-              <button type="button" onClick={signOut} className="btn-outline btn-sm hidden md:inline-flex">
-                <LogOut size={14} />{" "}<Localized text={" Logout"} /></button>
+
             </>
           ) : !loading && !user ? (
             <>

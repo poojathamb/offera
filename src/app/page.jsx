@@ -220,7 +220,22 @@ export default function HomePage() {
 
         </div>
 
-        <div className="market-art" aria-hidden="true" />
+        <div className="market-art" aria-hidden="true">
+          <svg viewBox="0 0 400 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g stroke="#c6cff5" strokeWidth="1">
+              <path d="M0 40H400M0 80H400M0 120H400M50 0V160M100 0V160M150 0V160M200 0V160M250 0V160M300 0V160M350 0V160"/>
+            </g>
+            <circle cx="200" cy="80" r="59" stroke="#a4b2ec" strokeWidth="1.5"/>
+            <circle cx="200" cy="80" r="42" stroke="#a4b2ec" strokeWidth="1.5"/>
+            <g transform="translate(200 80) rotate(-12)">
+              <rect x="-47" y="-26" width="94" height="52" rx="10" fill="#3454d1"/>
+              <path d="M-22 -22V22" stroke="#9baeff" strokeWidth="2" strokeDasharray="4 4"/>
+              <path d="M-8 -8H29M-8 3H20M-8 14H9" stroke="white" strokeWidth="3" strokeLinecap="round"/>
+            </g>
+            <circle cx="249" cy="36" r="5" fill="#3454d1"/>
+            <circle cx="151" cy="124" r="4" fill="#b56b4c"/>
+          </svg>
+        </div>
 
       </section>
 

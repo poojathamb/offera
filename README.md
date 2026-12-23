@@ -56,3 +56,22 @@ the previous month for analytics charts, notifications, subscriptions and audit 
 - `deploy/nginx.conf` provides a reverse-proxy/load-balancer example for multiple
   stateless Next.js instances. Use managed MongoDB/replica sets and a shared
   MongoDB-backed rate-limit collection in production.
+
+## Android APK
+
+The Android app is a Capacitor wrapper for the deployed HTTPS OfferA website.
+Offers and accounts come from the live server and its database. No database
+credentials or seed records are embedded in the APK.
+
+In GitHub repository Settings → Secrets and variables → Actions → Variables,
+set `OFFERA_BACKEND_URL` to the public HTTPS origin of the deployed site.
+Then run Actions → Build OfferA Android APK → Run workflow. You can also
+supply the origin as a workflow input. Download the `offera-debug-apk`
+artifact from the completed run.
+
+For local builds, set `OFFERA_BACKEND_URL` before `npx cap sync android`,
+then run `android/gradlew assembleDebug` with Java 21 and the Android SDK.
+The debug APK is for testing. Play Store distribution requires a separately
+signed release. Configure and verify production database seeding on the
+server before using the app. Do not run the development reset command on
+production.
