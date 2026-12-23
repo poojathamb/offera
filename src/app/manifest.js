@@ -9,8 +9,8 @@ export default function manifest() {
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
     orientation: "portrait-primary",
-    background_color: "#F7F4ED",
-    theme_color: "#245440",
+    background_color: "#F5F5F7",
+    theme_color: "#3454d1",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
     ],

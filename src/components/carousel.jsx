@@ -42,7 +42,7 @@ export default function FeaturedCarousel({ offers, loading }) {
 
   return (
     <div
-      className="relative h-[260px] overflow-hidden rounded-3xl bg-[#142033] shadow-[0_24px_60px_-24px_rgba(36,84,64,0.18)] sm:h-[340px] lg:h-[400px]"
+      className="relative h-[260px] overflow-hidden rounded-3xl bg-[#142033] shadow-[0_24px_60px_-24px_rgba(32,33,39,0.18)] sm:h-[340px] lg:h-[400px]"
       onMouseEnter={() => (hovering.current = true)}
       onMouseLeave={() => (hovering.current = false)}
     >
@@ -66,8 +66,8 @@ export default function FeaturedCarousel({ offers, loading }) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={offer.imageUrl} alt={offer.title} className="pointer-events-none h-full w-full object-cover" draggable={false} />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#17271d]/95 via-[#17271d]/35 to-[#17271d]/10" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#17271d]/50 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171923]/95 via-[#171923]/35 to-[#171923]/10" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#171923]/50 via-transparent to-transparent" />
 
           <div className="absolute right-4 top-4 flex items-center gap-2">
             <span className="rounded-full border border-white/25 bg-surface/15 px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-widest text-white backdrop-blur"><Localized text={"Featured"} /></span>

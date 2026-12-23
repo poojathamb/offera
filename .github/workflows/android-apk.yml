@@ -1,0 +1,56 @@
+name: Build OfferA Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: "Public HTTPS OfferA origin (e.g. https://your-domain.com)"
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'mobile-web/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      OFFERA_BACKEND_URL: ${{ inputs.backend_url || vars.OFFERA_BACKEND_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Validate backend origin
+        run: |
+          node -e 'const u = new URL(process.env.OFFERA_BACKEND_URL); if (u.protocol !== "https:" || u.username || u.password || u.pathname !== "/" || u.search || u.hash || ["localhost","127.0.0.1"].includes(u.hostname)) throw Error("Set a public HTTPS origin")'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - run: npm ci
+      - name: Configure Android wrapper
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offera-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

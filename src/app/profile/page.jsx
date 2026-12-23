@@ -52,7 +52,7 @@ function ClaimCard({ c, index }) {
 }
 
 function ClaimsTab() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { data, loading, error } = useFetch(user?.role === "CUSTOMER" ? "/claims" : null, [user?.uid]);
   const claims = data?.claims;
   if (error) return <p role="alert">{error.message}</p>;
@@ -185,7 +185,7 @@ function SettingsTab() {
 
       <div className="card space-y-3 p-5">
         <button
-          onClick={async () => { await api("/auth/logout", { method: "POST" }); saveProfile(null); toast("You have been signed out.", "info"); router.push("/"); }}
+          onClick={async () => { if (!(await logout())) { toast("Sign-out failed. Please try again.", "error"); return; } saveProfile(null); toast("You have been signed out.", "info"); router.push("/"); }}
           className="btn-outline w-full"
         >
           <LogOut size={15} />{" "}<Localized text={" Logout"} /></button>
