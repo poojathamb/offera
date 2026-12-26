@@ -18,6 +18,21 @@ Use the initials in the header to update your personal name and mobile number. M
 
 ## Setup
 
+### Local Redis and rate limits
+
+OfferA uses Redis for public offer caching when `REDIS_URL` is configured.
+Rate limits are stored atomically in MongoDB and work without Redis.
+For a local Redis or Memurai development server, set
+`REDIS_URL=redis://127.0.0.1:6379` in `.env.local`. Start an installed server
+on loopback with `npm run redis:local`, or use your existing Redis service.
+The startup script also accepts `-ServerPath` through PowerShell directly.
+Run `npm run db:rate-limit-index` against the intended database to enable
+automatic cleanup of expired rate-limit records.
+
+The local startup script runs an in-memory cache on port 6379 with persistence
+disabled. It does not install a Windows service. For deployment, use a secured
+Redis endpoint and configure `REDIS_URL` in the deployment environment.
+
 Use Node.js 24 and a MongoDB replica set. Export DATABASE_URL in the shell to keep all scripts on the same database. The setup commands below are for a new installation.
 
 ```bash

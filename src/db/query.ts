@@ -23,16 +23,10 @@ function poolFor(uri: string): Pool {
 }
 
 async function getDatabase() {
-<<<<<<< HEAD
-  databasePromise ??= client.connect().then((connected) => {
-    // Preserve the original default for URIs without a database, including replica lists.
-    return connected.db(/^mongodb(?:\+srv)?:\/\/[^/?]+\/[^/?]+/.test(databaseUrl) ? undefined : "offera");
-=======
   const pool = poolFor(databaseUrl);
   pool.pending ??= pool.client.connect().then((connected) => {
-    const databaseName = new URL(databaseUrl).pathname.slice(1) || "offera";
-    return connected.db(databaseName);
->>>>>>> origin/main
+    // Let the MongoDB driver parse replica-set and SRV connection strings.
+    return connected.db(/^mongodb(?:\+srv)?:\/\/[^/?]+\/[^/?]+/.test(databaseUrl) ? undefined : "offera");
   }).catch((error) => {
     // Let the next request reconnect after a failed initial connection.
     pool.pending = undefined;
@@ -81,74 +75,16 @@ function filter(base: TableDefinition, condition: Condition): Document {
     return { [condition.op]: condition.children.map(c => filter(base, c)) };
   }
   const { field, op, value } = condition;
+  // Objects supplied as values must never become MongoDB query operators.
+  if (op !== "$regex" && op !== "$in" && value !== null && typeof value === "object" && !(value instanceof Date)) {
+    return { $expr: false };
+  }
   return { [path(base, field)]: { [op]: op === "$regex" || op === "$in" ? value : scalar(value) } };
 }
 function local(base: TableDefinition, condition: Condition): boolean {
   return "children" in condition ? condition.children.every(c => local(base, c)) : condition.field.table === base;
 }
 
-<<<<<<< HEAD
-=======
-function conditionFor(field: Field, operator: (value: unknown) => boolean): Condition {
-  return (row, joined) => operator(valueFor(field, row, joined));
-}
-
-function compare(left: unknown, right: unknown) {
-  const normalize = (value: unknown) => value instanceof Date ? value.getTime() : value as string | number;
-  if (left == null || right == null) return undefined;
-  return normalize(left) < normalize(right) ? -1 : normalize(left) > normalize(right) ? 1 : 0;
-}
-
-function resolveConditionValue(value: unknown, row: Record<string, unknown>, joined: Record<string, Record<string, unknown>>) {
-  return value && typeof value === "object" && "table" in value && "key" in value
-    ? valueFor(value as Field, row, joined)
-    : value;
-}
-
-// Only push down predicates that cannot exclude a matching row. The original
-// predicate still runs for JS semantics, including mixed types and optional joins.
-type Filter = Record<string, unknown>;
-const filters = new WeakMap<Condition, (table: TableDefinition) => Filter | undefined>();
-const joinFields = new WeakMap<Condition, [Field, Field]>();
-function scalar(value: unknown): value is string | number | boolean {
-  return typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
-}
-function filterFor(condition: Condition | undefined, table: TableDefinition) {
-  return condition && filters.get(condition)?.(table);
-}
-
-export function eq(field: Field, value: unknown): Condition {
-  const test: Condition = (row, joined) =>
-    valueFor(field, row, joined) === resolveConditionValue(value, row, joined);
-  if (scalar(value)) {
-    filters.set(test, table => table === field.table ? { [field.key]: value } : undefined);
-  } else if (value && typeof value === "object" && "table" in value && "key" in value) {
-    joinFields.set(test, [field, value as Field]);
-  }
-  return test;
-}
-
-function combine(conditions: Condition[], op: "$and" | "$or"): Condition {
-  const test: Condition = (row, joined) => op === "$and"
-    ? conditions.every(c => c(row, joined)) : conditions.some(c => c(row, joined));
-  filters.set(test, table => {
-    const parts = conditions.map(c => filterFor(c, table)).filter(Boolean);
-    if (!parts.length || (op === "$or" && parts.length !== conditions.length)) return undefined;
-    return parts.length === 1 ? parts[0] : { [op]: parts };
-  });
-  return test;
-}
-export const and = (...conditions: Condition[]) => combine(conditions, "$and");
-export const or = (...conditions: Condition[]) => combine(conditions, "$or");
-
-export const ne = (field: Field, value: unknown): Condition => (row, joined) =>
-  valueFor(field, row, joined) !== resolveConditionValue(value, row, joined);
-export const gte = (field: Field, value: unknown): Condition => conditionFor(field, (actual) => (compare(actual, value) ?? -1) >= 0);
-export const lte = (field: Field, value: unknown): Condition => conditionFor(field, (actual) => (compare(actual, value) ?? 1) <= 0);
-export const ilike = (field: Field, value: string): Condition => conditionFor(field, (actual) => new RegExp(value.replace(/%/g, ".*"), "i").test(String(actual ?? "")));
-export const isNull = (field: Field): Condition => conditionFor(field, (value) => value == null);
-export const inArray = (field: Field, values: unknown[]): Condition => conditionFor(field, (value) => values.includes(value));
->>>>>>> origin/main
 export const asc = (field: Field) => ({ field, direction: 1 as const });
 export const desc = (field: Field) => ({ field, direction: -1 as const });
 export const sql = (strings: TemplateStringsArray, ...values: unknown[]): SqlExpression => ({
@@ -249,51 +185,14 @@ class SelectBuilder {
   }
 
   private async run() {
-<<<<<<< HEAD
     const steps = this.pipeline();
     const rows = await (await collection(this.table!)).aggregate(steps, { session: this.session }).toArray();
     if (!rows.length && !this.grouped && this.projection && Object.values(this.projection).some(e => "kind" in e && e.kind === "count")) {
       return [Object.fromEntries(Object.keys(this.projection).map(k => [k, 0]))];
-=======
-    if (!this.table) throw new Error("A table is required for select");
-    const cursor = (await collection(this.table)).find(filterFor(this.condition, this.table) ?? {}, { session: this.session });
-    if (!this.condition && !this.sort.length && !this.joins.length && !this.grouped &&
-        !this.projection && this.max && this.max > 0 && Number.isSafeInteger(this.max)) cursor.limit(this.max);
-    const baseRows = await cursor.toArray();
-    const joinedRows = baseRows.map((row) => ({ row, joined: { [this.table!.collectionName]: row } }));
-    for (const join of this.joins) {
-      const joinTable = join.table;
-      if (!joinedRows.length) break;
-      const fields = joinFields.get(join.condition);
-      const remote = fields?.find(f => f.table === joinTable);
-      const local = fields?.find(f => f.table === this.table);
-      const keys = local ? [...new Set(joinedRows.map(item => item.row[local.key]))] : [];
-      const indexed = remote && local && remote !== local && keys.every(scalar);
-      const query = indexed ? { [remote.key]: { $in: keys } } : {};
-      const joinRows = await (await collection(joinTable)).find(query, { session: this.session }).toArray();
-      const buckets = new Map<unknown, typeof joinRows>();
-      if (indexed) {
-        for (const row of joinRows) {
-          const key = row[remote.key];
-          const bucket = buckets.get(key);
-          if (bucket) bucket.push(row);
-          else buckets.set(key, [row]);
-        }
-      }
-      const next: typeof joinedRows = [];
-      for (const item of joinedRows) {
-        let matched = false;
-        for (const joinRow of indexed ? buckets.get(item.row[local.key]) ?? [] : joinRows) {
-          const merged = { ...item.joined, [joinTable.collectionName]: joinRow };
-          if (join.condition(item.row, merged)) {
-            matched = true;
-            next.push({ row: item.row, joined: merged });
-          }
-        }
-        if (join.optional && !matched) next.push(item);
-      }
-      joinedRows.splice(0, joinedRows.length, ...next);
->>>>>>> origin/main
+    }
+    if (this.projection) {
+      const keys = Object.keys(this.projection);
+      return rows.map(row => Object.fromEntries(keys.map(key => [key, row[key]])));
     }
     return rows;
   }
@@ -324,7 +223,6 @@ class MutationBuilder {
   where(condition: Condition) { this.condition = condition; return this; }
   async returning(projection?: Record<string, Field>) {
     const coll = await collection(this.table);
-<<<<<<< HEAD
     const query = filter(this.table, this.condition ?? and());
     const options = { session: this.session };
     const row = this.operation === "delete"
@@ -339,14 +237,6 @@ class MutationBuilder {
     if (this.operation === "delete") await coll.deleteMany(query, { session: this.session });
     else await coll.updateMany(query, { $set: this.changes }, { session: this.session });
     return [];
-=======
-    const rows = await coll.find(filterFor(this.condition, this.table) ?? {}, { session: this.session }).toArray();
-    const matches = rows.filter((row) => !this.condition || this.condition(row, { [this.table.collectionName]: row }));
-    if (this.operation === "delete") await coll.deleteMany({ _id: { $in: matches.map((row) => row._id) } }, { session: this.session });
-    else for (const row of matches) await coll.updateOne({ _id: row._id }, { $set: this.changes }, { session: this.session });
-    const updated = this.operation === "delete" ? matches : matches.map((row) => ({ ...row, ...this.changes }));
-    return projection ? updated.map((row) => Object.fromEntries(Object.entries(projection).map(([key, field]) => [key, row[field.key]]))) : updated;
->>>>>>> origin/main
   }
   then<TResult1 = unknown[], TResult2 = never>(resolve?: ((value: unknown[]) => TResult1 | PromiseLike<TResult1>) | null, reject?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null) {
     return this.apply().then(resolve, reject);
@@ -411,7 +301,7 @@ function makeDatabase(session?: ClientSession): Database {
 }
 export async function withMongoTransaction<T>(callback: (database: Db, session: ClientSession) => Promise<T>): Promise<T> {
   const database = await getDatabase();
-  const session = client.startSession();
+  const session = poolFor(databaseUrl).client.startSession();
   try {
     return await session.withTransaction(() => callback(database, session), {
       readConcern: { level: "snapshot" }, writeConcern: { w: "majority" },

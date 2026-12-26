@@ -80,3 +80,6 @@ skills-lock.json
 # Database backups and encrypted archives
 *.archive.age
 *.bson
+
+# Local development services
+/.local/

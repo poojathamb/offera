@@ -103,7 +103,6 @@ const IMG = {
 
 const d = (days, hours = 0) => new Date(Date.now() + days * 86400000 + hours * 3600000);
 
-<<<<<<< HEAD
 export async function migrateCustomers(db) {
   const legacyCustomers = await db.select().from(users).where(eq(users.role, "CUSTOMER"));
   for (const legacy of legacyCustomers) {
@@ -118,30 +117,6 @@ export async function migrateCustomers(db) {
         lockedUntil: legacy.lockedUntil, sessionVersion: legacy.sessionVersion,
         lastLoginAt: legacy.lastLoginAt, createdAt: legacy.createdAt, updatedAt: legacy.updatedAt,
       });
-=======
-const g = globalThis;
-
-export async function ensureSeeded() {
-  // Share in-flight setup and reuse successful initialization until process restart.
-  if (g.__dlSeeded) return g.__dlSeeded;
-  g.__dlSeeded = (async () => {
-    const existing = await db.select().from(cities).limit(1);
-    if (existing.length > 0) {
-      const legacyCustomers = await db.select().from(users).where(eq(users.role, "CUSTOMER"));
-      for (const legacy of legacyCustomers) {
-        const [current] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, legacy.phone));
-        if (!current) {
-          await db.insert(customers).values({
-            name: legacy.name, email: legacy.email, phone: legacy.phone, passwordHash: legacy.passwordHash,
-            active: legacy.active, status: legacy.status, phoneVerified: legacy.phoneVerified,
-            mustChangePassword: legacy.mustChangePassword, failedLoginAttempts: legacy.failedLoginAttempts,
-            lockedUntil: legacy.lockedUntil, sessionVersion: legacy.sessionVersion,
-            lastLoginAt: legacy.lastLoginAt, createdAt: legacy.createdAt, updatedAt: legacy.updatedAt,
-          });
-        }
-      }
-      return;
->>>>>>> origin/main
     }
   }
 }

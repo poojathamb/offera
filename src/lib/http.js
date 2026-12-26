@@ -1,11 +1,7 @@
-<<<<<<< HEAD
 import { adminAllowed, adminResource } from "@/lib/operations.mjs";
-import { clientAddress, roleAllowed } from "@/lib/security-policy.mjs";
-=======
 import { invalidateOffers } from "@/lib/offer-cache.mjs";
 import { retryAfterSeconds } from "@/lib/rate-limit.mjs";
 import { requestAddress, roleAllowed } from "@/lib/security-policy.mjs";
->>>>>>> origin/main
 import { verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
 import { db } from "@/db";
 import { getMongoDb } from "@/db/query";
@@ -43,7 +39,6 @@ export function handle(fn) {
     let status = 500;
     try {
       await requireCsrf(req);
-<<<<<<< HEAD
       const params = req.nextUrl.searchParams;
       const q = params.get("q") || "";
       if (q.length > 100 || Array.from(q).some(c => c.charCodeAt(0) < 32)) throw new ApiError("Invalid search text.");
@@ -56,22 +51,17 @@ export function handle(fn) {
           if (!raw || !Number.isFinite(Number(raw)) || Math.abs(Number(raw)) > bound) throw new ApiError("Invalid coordinates.");
         }
       }
-      const result = await fn(req, ctx);
-      if (req.method !== "GET" && /^\/api\/v1\/(cities|areas|categories)(\/|$)/.test(req.nextUrl.pathname)) references.clear();
-      status = result.status;
-      return result;
-    } catch (e) {
-      status = e instanceof ApiError ? e.status : 500;
-      if (e instanceof ApiError) return fail(e.message, e.status, e.extra);
-
-=======
       const response = await fn(req, ctx);
-      if (response.ok && !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-          /^\/api\/v1\/(admin\/(offers|merchants)|offers|merchants|areas|categories|cities|subscriptions|claims)(\/|$)/.test(req.nextUrl.pathname)) {
-        await invalidateOffers();
+      if (response.ok && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        if (/^\/api\/v1\/(cities|areas|categories)(\/|$)/.test(req.nextUrl.pathname)) references.clear();
+        if (/^\/api\/v1\/(admin\/(offers|merchants)|offers|merchants|areas|categories|cities|subscriptions|claims)(\/|$)/.test(req.nextUrl.pathname)) {
+          await invalidateOffers();
+        }
       }
+      status = response.status;
       return response;
     } catch (e) {
+      status = e instanceof ApiError ? e.status : 500;
       if (e instanceof ApiError) {
         const response = fail(e.message, e.status, e.extra);
         if (e.status === 429 && e.extra?.retryAfter) response.headers.set("Retry-After", String(e.extra.retryAfter));
@@ -81,7 +71,6 @@ export function handle(fn) {
         return fail("Database temporarily unavailable. Please try again shortly.", 503);
       }
       console.error("[api]", e);
->>>>>>> origin/main
       return fail("Something went wrong. Please try again.", 500);
     } finally {
       const durationMs = Math.round(performance.now() - started);

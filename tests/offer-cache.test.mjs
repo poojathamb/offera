@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 process.env.VERCEL_ENV = "test-" + randomUUID();
-const { cachedOffers, invalidateOffers } = await import("../src/lib/offer-cache.mjs");
+const { cachedOffers, invalidateOffers, offerCacheRevisionKey } = await import("../src/lib/offer-cache.mjs");
 const params = new URLSearchParams("city=pune&page=1");
 const page = { offers: [{ id: 1, expiresAt: new Date(Date.now() + 120000).toISOString() }] };
 
@@ -46,7 +46,7 @@ test("Redis shares public pages, isolates private requests and refreshes after e
   } finally {
     const client = globalThis.offeraRedis;
     if (client) {
-      await client.del("offera:" + process.env.VERCEL_ENV + ":offers:v1:revision");
+      await client.del(offerCacheRevisionKey);
       client.disconnect();
     }
   }

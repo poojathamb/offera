@@ -1,4 +1,5 @@
 import { isAllowedImage } from "@/lib/image-policy.mjs";
+import { beginAuthRateLimit, limitLocalAuth } from "@/lib/auth-rate-limit";
 import { createCsrfToken, verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
 import { createAdminChallenge, adminSetup, completeAdminMfa, challengeCookie, challengeOptions } from "@/lib/admin-mfa";
 import { recoverPassword } from "@/lib/password-recovery";
@@ -84,8 +85,9 @@ export const POST = handle(async (req, ctx) => {
   const { action } = await ctx.params;
   if (!["forgot-password", "reset-password", "logout", "admin-mfa-setup", "admin-mfa-verify", "customer-login", "merchant-login", "admin-login", "login", "customer-register", "customer-otp", "login-otp", "merchant-register", "register", "change-password"].includes(action)) throw new ApiError("Not found", 404);
   if (action === "logout") return clearSessionCookies(NextResponse.json({ ok: true }), req);
-  await rateLimit(`${action}:${clientIp(req)}`, action.includes("login") ? 10 : 5, action.includes("login") ? 5 * 60000 : 10 * 60000);
+  const localScope = await beginAuthRateLimit(req, action);
   const b = await readBody(req);
+  if (localScope) await limitLocalAuth(req, action, b);
   if (action === "forgot-password" || action === "reset-password") return recoverPassword(action, b);
   if (action === "admin-mfa-setup") return Response.json(await adminSetup(req), {
     headers: { "Cache-Control": "no-store" },
