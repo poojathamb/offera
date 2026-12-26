@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import { getMongoDb } from "@/db/query";
 import { ApiError } from "@/lib/http";
 
-import { newTotpSecret, matchingStep } from "@/lib/totp.mjs";
+import { newTotpSecret, adminTotpStep } from "@/lib/totp.mjs";
+import { adminAuthenticatorUri, adminEnrollmentQr } from "@/lib/admin-qr.mjs";
 function encryptionKey() {
   const secret = process.env.MFA_ENCRYPTION_KEY || process.env.JWT_SECRET;
   if (!secret || Buffer.byteLength(secret) < 32) throw new Error("MFA encryption key must be at least 32 bytes.");
@@ -51,8 +52,8 @@ export async function adminSetup(req) {
   const { challenge, user } = await readAdminChallenge(req);
   if (user.mfaSecret || !challenge.setupSecret) return { enrollment: false };
   const secret = decrypt(challenge.setupSecret);
-  return { enrollment: true, secret, uri: "otpauth://totp/" + encodeURIComponent("OfferA:" + user.email) +
-    "?secret=" + secret + "&issuer=OfferA&algorithm=SHA1&digits=6&period=30" };
+  const uri = adminAuthenticatorUri(user.email, secret);
+  return { enrollment: true, secret, uri, qrDataUrl: await adminEnrollmentQr(uri) };
 }
 export async function completeAdminMfa(req, code) {
   const { challenge, user, challenges } = await readAdminChallenge(req);
@@ -62,7 +63,7 @@ export async function completeAdminMfa(req, code) {
   if (!user.mfaSecret) {
     if (!challenge.setupSecret) throw new ApiError("Restart sign in.", 401);
     const secret = decrypt(challenge.setupSecret);
-    const step = matchingStep(secret, code);
+    const step = adminTotpStep(secret, code);
     if (step === null) throw new ApiError("Incorrect authenticator code.", 400);
     recoveryCodes = Array.from({ length: 10 }, () => crypto.randomBytes(16).toString("hex"));
     const result = await users.updateOne({ ...filter, mfaSecret: { $exists: false } }, {
@@ -70,7 +71,7 @@ export async function completeAdminMfa(req, code) {
     });
     if (!result.modifiedCount) throw new ApiError("Enrollment changed. Restart sign in.", 409);
   } else {
-    const step = matchingStep(decrypt(user.mfaSecret), code);
+    const step = adminTotpStep(decrypt(user.mfaSecret), code);
     let result;
     if (step !== null) {
       result = await users.updateOne({ ...filter, mfaLastStep: { $lt: step } }, { $set: { mfaLastStep: step } });

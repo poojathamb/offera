@@ -1,31 +1,31 @@
+import { adminAllowed } from "@/lib/operations.mjs";
 import { visitProof } from "@/lib/visit-proof";
+import { activeSchedule } from "@/lib/active-schedule";
 import { db, getMongoDb } from "@/db";
 import { offers } from "@/db/schema";
 import { and, eq, gte, lte, ne } from "@/db/query";
 import { handle, ok, readBody, ApiError, requireAuth, notify } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
-import { offerQuery, shapeOffer, areaMap } from "@/lib/queries";
+import { offerQuery, shapeOffer } from "@/lib/queries";
+import { inSchedule } from "@/lib/offer-schedule.mjs";
 import { offerLive } from "@/lib/constants";
 import { validateOfferBody } from "@/lib/offer-validate";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req, ctx) => {
-  await ensureSeeded();
   const { id } = await ctx.params;
   const oid = Number(id);
   if (!oid) throw new ApiError("Offer not found.", 404);
-  const areasById = await areaMap();
   const [row] = await offerQuery().where(eq(offers.id, oid));
   if (!row) throw new ApiError("Offer not found.", 404);
-  const offer = shapeOffer(row, areasById[row.mAreaId]);
+  const offer = shapeOffer(row);
 
   const session = await getSession(req);
-  const isAdmin = session && session.role === "ADMIN";
+  const isAdmin = session && session.role === "ADMIN" && adminAllowed(session.adminRole, "offers");
   const m = session?.role === "MERCHANT" ? await getMerchantFor(session) : null;
   const isOwner = m && m.id === offer.merchantId;
-  if (!offerLive(offer) && !isAdmin && !isOwner) throw new ApiError("This offer is no longer available.", 404);
+  if ((!offerLive(offer) || !inSchedule(offer)) && !isAdmin && !isOwner) throw new ApiError("This offer is no longer available.", 404);
 
   if (!isOwner && !isAdmin) {
     const mongo = await getMongoDb();
@@ -35,9 +35,9 @@ export const GET = handle(async (req, ctx) => {
   const now = new Date();
   const related = (
     await offerQuery().where(
-      and(eq(offers.status, "APPROVED"), eq(offers.categoryId, offer.categoryId), eq(offers.cityId, offer.cityId), ne(offers.id, oid), lte(offers.startsAt, now), gte(offers.expiresAt, now))
+      and(eq(offers.status, "APPROVED"), eq(offers.categoryId, offer.categoryId), eq(offers.cityId, offer.cityId), ne(offers.id, oid), lte(offers.startsAt, now), gte(offers.expiresAt, now), activeSchedule(now))
     ).limit(4)
-  ).map((r) => shapeOffer(r, areasById[r.mAreaId]));
+  ).map((r) => shapeOffer(r));
 
   const remaining = offer.maxClaims > 0 ? Math.max(0, offer.maxClaims - offer.claimCount) : null;
   return ok({ visit: await visitProof(session, offer.merchantId), offer: { ...offer, remaining }, related, canManage: !!(isOwner || isAdmin) });
@@ -63,7 +63,8 @@ export const PATCH = handle(async (req, ctx) => {
     update = { status: "PENDING_REVIEW", rejectionReason: null };
     await notify({ audience: "ADMINS", title: "Offer resubmitted", body: `${m.businessName} resubmitted “${offer.title}” for review.`, type: "OFFER" });
   } else {
-    const data = await validateOfferBody(b, offer.categoryId ?? m.categoryId);
+    const schedule = { weekdays: offer.weekdays, dailyStartMinute: offer.dailyStartMinute, dailyEndMinute: offer.dailyEndMinute };
+    const data = await validateOfferBody({ ...schedule, ...b }, offer.categoryId ?? m.categoryId);
     update = { ...data, rejectionReason: null };
     if (["APPROVED", "REJECTED", "PAUSED"].includes(offer.status)) {
       update.status = "PENDING_REVIEW";

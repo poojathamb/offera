@@ -1,3 +1,4 @@
+import { adminAllowed, adminResource } from "@/lib/operations.mjs";
 import { invalidateOffers } from "@/lib/offer-cache.mjs";
 import { retryAfterSeconds } from "@/lib/rate-limit.mjs";
 import { requestAddress, roleAllowed } from "@/lib/security-policy.mjs";
@@ -18,17 +19,49 @@ export class ApiError extends Error {
 export const ok = (data = {}, status = 200) => Response.json(data, { status });
 export const fail = (message, status = 400, extra = {}) => Response.json({ error: message, ...extra }, { status });
 
+// Only anonymous reference data is memoized. Never store responses or cookies.
+const references = globalThis.offeraReferences ??= new Map();
+export async function referenceRows(key, load) {
+  const hit = references.get(key);
+  if (hit && hit.expires > Date.now()) return hit.rows;
+  const entry = { expires: Date.now() + 10000, rows: Promise.resolve(load()) };
+  if (references.size >= 64) references.delete(references.keys().next().value);
+  references.set(key, entry);
+  try { return await entry.rows; } catch (error) {
+    if (references.get(key) === entry) references.delete(key);
+    throw error;
+  }
+}
+
 export function handle(fn) {
   return async (req, ctx) => {
+    const started = performance.now();
+    let status = 500;
     try {
       await requireCsrf(req);
-      const response = await fn(req, ctx);
-      if (response.ok && !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-          /^\/api\/v1\/(admin\/(offers|merchants)|offers|merchants|areas|categories|cities|subscriptions|claims)(\/|$)/.test(req.nextUrl.pathname)) {
-        await invalidateOffers();
+      const params = req.nextUrl.searchParams;
+      const q = params.get("q") || "";
+      if (q.length > 100 || Array.from(q).some(c => c.charCodeAt(0) < 32)) throw new ApiError("Invalid search text.");
+      for (const key of ["page", "limit"]) {
+        if (params.has(key) && !/^[1-9]\d{0,5}$/.test(params.get(key))) throw new ApiError("Invalid pagination.");
       }
+      if (params.get("lat") || params.get("lng")) {
+        for (const [key, bound] of [["lat", 90], ["lng", 180]]) {
+          const raw = params.get(key)?.trim();
+          if (!raw || !Number.isFinite(Number(raw)) || Math.abs(Number(raw)) > bound) throw new ApiError("Invalid coordinates.");
+        }
+      }
+      const response = await fn(req, ctx);
+      if (response.ok && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+        if (/^\/api\/v1\/(cities|areas|categories)(\/|$)/.test(req.nextUrl.pathname)) references.clear();
+        if (/^\/api\/v1\/(admin\/(offers|merchants)|offers|merchants|areas|categories|cities|subscriptions|claims)(\/|$)/.test(req.nextUrl.pathname)) {
+          await invalidateOffers();
+        }
+      }
+      status = response.status;
       return response;
     } catch (e) {
+      status = e instanceof ApiError ? e.status : 500;
       if (e instanceof ApiError) {
         const response = fail(e.message, e.status, e.extra);
         if (e.status === 429 && e.extra?.retryAfter) response.headers.set("Retry-After", String(e.extra.retryAfter));
@@ -39,6 +72,12 @@ export function handle(fn) {
       }
       console.error("[api]", e);
       return fail("Something went wrong. Please try again.", 500);
+    } finally {
+      const durationMs = Math.round(performance.now() - started);
+      if (status >= 500 || durationMs >= 1000) {
+        const resource = req.nextUrl.pathname.split("/")[3];
+        console.warn(JSON.stringify({ event: "api_health", resource, method: req.method, status, durationMs }));
+      }
     }
   };
 }
@@ -66,6 +105,8 @@ export async function rateLimit(key, limit, windowMs) {
 export function requireAuth(session, roles) {
   if (!session) throw new ApiError("Please sign in to continue.", 401);
   if (!roleAllowed(session, roles)) throw new ApiError("You do not have access to this resource.", 403);
+  const resource = session.role === "ADMIN" && adminResource(session.requestPath || "", session.requestMethod);
+  if (resource && !adminAllowed(session.adminRole, resource)) throw new ApiError("You do not have access to this resource.", 403);
   return session;
 }
 
@@ -123,10 +164,9 @@ export async function getSetting(key, fallback) {
 
 export async function setSetting(key, value) {
   const v = JSON.stringify(value);
-  await db
-    .insert(settings)
-    .values({ key, value: v, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: settings.key, set: { value: v, updatedAt: new Date() } });
+  await (await getMongoDb()).collection(settings.collectionName).updateOne(
+    { key }, { $set: { value: v, updatedAt: new Date() } }, { upsert: true }
+  );
 }
 
 export function str(v, { min = 0, max = 500, label = "Field" } = {}) {

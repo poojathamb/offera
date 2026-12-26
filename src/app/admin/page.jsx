@@ -7,6 +7,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Users, Store, BadgeCheck, Tags, Clock, CheckCircle2, Ticket, Flame, IndianRupee, Eye } from "lucide-react";
 import { api, useFetch } from "@/lib/client";
+import { adminAllowed } from "@/lib/operations.mjs";
+import { useAuth } from "@/lib/client";
 import { useApp } from "@/components/store";
 import { DashHead, ChartCard, TrendChart, DonutChart, Busy } from "@/components/dash";
 import { StatCard, StatusPill, Modal, Field } from "@/components/ui";
@@ -15,12 +17,21 @@ import { fmtDateTime } from "@/lib/constants";
 
 export default function AdminOverview() {
   const { toast } = useApp();
+  const { user } = useAuth();
   const { data, loading, reload } = useFetch("/admin/stats");
   const an = useFetch("/analytics/admin");
   const [reject, setReject] = useState(null);
   const [reason, setReason] = useState("");
   const [busyId, setBusyId] = useState(null);
   const s = data?.stats;
+  if (user?.adminRole && user.adminRole !== "SUPER") return <div>
+    <DashHead title="Workspace" sub="Your available administration tools" />
+    <div className="flex flex-wrap gap-3">{[
+      ["merchants", "Merchants"], ["offers", "Offers & Approval"], ["claims", "Claims"],
+      ["disputes", "Disputes"], ["fraud", "Fraud Monitor"], ["reports", "Reports"], ["subscriptions", "Subscriptions"]
+    ].filter(([key]) => adminAllowed(user.adminRole, key)).map(([key, label]) =>
+      <Link key={key} className="btn-outline" href={"/admin/" + key}>{label}</Link>)}</div>
+  </div>;
 
   const approve = async (o) => {
     setBusyId(o.id);

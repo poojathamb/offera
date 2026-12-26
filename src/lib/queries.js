@@ -2,61 +2,58 @@ import { db } from "@/db";
 import { offers, merchants, categories, cities, areas, claims } from "@/db/schema";
 import { eq } from "@/db/query";
 
-const offerFields = {
-  id: offers.id,
-  title: offers.title,
-  description: offers.description,
-  discountType: offers.discountType,
-  discountValue: offers.discountValue,
-  imageUrl: offers.imageUrl,
-  photos: offers.photos,
-  terms: offers.terms,
-  startsAt: offers.startsAt,
-  expiresAt: offers.expiresAt,
-  maxClaims: offers.maxClaims,
-  maxPerPhone: offers.maxPerPhone,
-  status: offers.status,
-  rejectionReason: offers.rejectionReason,
-  featured: offers.featured,
-  featuredOrder: offers.featuredOrder,
-  featuredUntil: offers.featuredUntil,
-  claimCount: offers.claimCount,
-  viewCount: offers.viewCount,
-  createdAt: offers.createdAt,
-  merchantPk: offers.merchantId,
-  mId: merchants.id,
-  mName: merchants.businessName,
-  mLogo: merchants.logoUrl,
-  mCover: merchants.coverUrl,
-  mAddress: merchants.address,
-  mLat: merchants.lat,
-  mLng: merchants.lng,
-  mVerified: merchants.verified,
-  mStatus: merchants.status,
-  mPlan: merchants.plan,
-  mAreaId: merchants.areaId,
-  catId: categories.id,
-  catName: categories.name,
-  catSlug: categories.slug,
-  catIcon: categories.icon,
-  cityId: cities.id,
-  cityName: cities.name,
-  citySlug: cities.slug,
-};
-
-export const offerProjection = Object.fromEntries(Object.entries(offerFields).map(([name, field]) =>
-  [name, field.table === offers ? "$" + field.key : "$" + field.table.collectionName + "." + field.key]
-));
-
-export function offerQuery() {
-  return db.select(offerFields)
+export function offerQuery({ discovery = false } = {}) {
+  const query = db
+    .select({
+      id: offers.id,
+      title: offers.title,
+      description: offers.description,
+      discountType: offers.discountType,
+      discountValue: offers.discountValue,
+      imageUrl: offers.imageUrl,
+      photos: offers.photos,
+      terms: offers.terms,
+      weekdays: offers.weekdays, dailyStartMinute: offers.dailyStartMinute, dailyEndMinute: offers.dailyEndMinute,
+      startsAt: offers.startsAt,
+      expiresAt: offers.expiresAt,
+      maxClaims: offers.maxClaims,
+      maxPerPhone: offers.maxPerPhone,
+      status: offers.status,
+      rejectionReason: offers.rejectionReason,
+      featured: offers.featured,
+      featuredOrder: offers.featuredOrder,
+      featuredUntil: offers.featuredUntil,
+      claimCount: offers.claimCount,
+      viewCount: offers.viewCount,
+      createdAt: offers.createdAt,
+      merchantPk: offers.merchantId,
+      mId: merchants.id,
+      mName: merchants.businessName,
+      mLogo: merchants.logoUrl,
+      mCover: merchants.coverUrl,
+      mAddress: merchants.address,
+      mLat: merchants.lat,
+      mLng: merchants.lng,
+      mVerified: merchants.verified,
+      mStatus: merchants.status,
+      mPlan: merchants.plan,
+      mAreaId: merchants.areaId,
+      catId: offers.categoryId,
+      cityId: offers.cityId,
+      ...(!discovery && {
+        areaName: areas.name, catName: categories.name, catSlug: categories.slug,
+        catIcon: categories.icon, cityName: cities.name, citySlug: cities.slug,
+      }),
+    })
     .from(offers)
-    .innerJoin(merchants, eq(offers.merchantId, merchants.id))
-    .innerJoin(categories, eq(offers.categoryId, categories.id))
-    .innerJoin(cities, eq(offers.cityId, cities.id));
+    .innerJoin(merchants, eq(offers.merchantId, merchants.id));
+  if (discovery) return query;
+  return query.innerJoin(categories, eq(offers.categoryId, categories.id))
+    .innerJoin(cities, eq(offers.cityId, cities.id))
+    .leftJoin(areas, eq(merchants.areaId, areas.id));
 }
 
-export function shapeOffer(r, areaName = null) {
+export function shapeOffer(r, areaName = r.areaName ?? null) {
   return {
     id: r.id,
     title: r.title,
@@ -66,6 +63,7 @@ export function shapeOffer(r, areaName = null) {
     imageUrl: r.imageUrl,
     photos: r.photos?.length ? r.photos : [r.imageUrl],
     terms: r.terms,
+    weekdays: r.weekdays ?? null, dailyStartMinute: r.dailyStartMinute ?? null, dailyEndMinute: r.dailyEndMinute ?? null,
     startsAt: r.startsAt,
     expiresAt: r.expiresAt,
     maxClaims: r.maxClaims,
@@ -97,11 +95,6 @@ export function shapeOffer(r, areaName = null) {
     category: { id: r.catId, name: r.catName, slug: r.catSlug, icon: r.catIcon },
     city: { id: r.cityId, name: r.cityName, slug: r.citySlug },
   };
-}
-
-export async function areaMap() {
-  const rows = await db.select().from(areas);
-  return Object.fromEntries(rows.map((a) => [a.id, a.name]));
 }
 
 export function claimQuery() {

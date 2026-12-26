@@ -1,10 +1,10 @@
+import { inSchedule } from "@/lib/offer-schedule.mjs";
 import { randomInt } from "node:crypto";
 import { db } from "@/db";
 import { offers, merchants, claims } from "@/db/schema";
 import { and, eq, desc, ilike, or, gte, lte, sql } from "@/db/query";
 import { handle, ok, readBody, ApiError, rateLimit, clientIp, requireAuth, notify } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 import { claimQuery } from "@/lib/queries";
 import { isValidPhone, normalizePhone } from "@/lib/constants";
 
@@ -18,7 +18,6 @@ function newClaimId() {
 }
 
 export const POST = handle(async (req) => {
-  await ensureSeeded();
   const session = requireAuth(await getSession(req, ["CUSTOMER"]), ["CUSTOMER"]);
   await rateLimit(`claim:${clientIp(req)}:${session.uid}`, 6, 60000);
   const b = await readBody(req);
@@ -39,6 +38,7 @@ export const POST = handle(async (req) => {
     if (o.status !== "APPROVED") throw new ApiError("This offer is not published yet.", 409);
     if (new Date(o.startsAt) > now) throw new ApiError("This offer hasn't started yet.", 409);
     if (new Date(o.expiresAt) < now) throw new ApiError("Sorry, this offer has expired.", 410);
+    if (!inSchedule(o, now)) throw new ApiError("This offer is outside its scheduled hours.", 409);
     const [m] = await tx.select().from(merchants).where(eq(merchants.id, o.merchantId));
     if (!m || m.status !== "APPROVED") throw new ApiError("This business is not accepting claims right now.", 409);
 
@@ -92,12 +92,12 @@ export const GET = handle(async (req) => {
   if (from) conds.push(gte(claims.claimedAt, new Date(from)));
   if (to) conds.push(lte(claims.claimedAt, new Date(new Date(to).getTime() + 86400000)));
 
-  const rows = await claimQuery().where(and(...conds)).orderBy(desc(claims.claimedAt)).limit(300);
+  const page = Number(sp.get("page") || 1);
+  const limit = Math.min(50, Number(sp.get("limit") || 20));
+  const { rows, total } = await claimQuery().where(and(...conds)).orderBy(desc(claims.claimedAt)).page(page, limit);
   const countRows = await db.select({ status: claims.status, n: sql`count(*)::int` }).from(claims).where(eq(claims.merchantId, m.id)).groupBy(claims.status);
   const counts = { ALL: 0, PENDING: 0, REDEEMED: 0, REJECTED: 0, EXPIRED: 0 };
   countRows.forEach((r) => { counts[r.status] = r.n; counts.ALL += r.n; });
 
-  const page = Math.max(1, parseInt(sp.get("page") || "1"));
-  const limit = Math.min(50, parseInt(sp.get("limit") || "20"));
-  return ok({ claims: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, pages: Math.max(1, Math.ceil(rows.length / limit)), counts });
+  return ok({ claims: rows, total, page, pages: Math.max(1, Math.ceil(total / limit)), counts });
 });

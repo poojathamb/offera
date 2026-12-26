@@ -66,7 +66,7 @@ export default function FeaturedCarousel({ offers, loading }) {
           className="absolute inset-0 cursor-grab active:cursor-grabbing"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img {...imageProps(offer.imageUrl, 1200, "(max-width: 768px) 100vw, 800px")} decoding="async" alt={offer.title} className="pointer-events-none h-full w-full object-cover" draggable={false} />
+          <img {...imageProps(offer.imageUrl, 1200, "(max-width: 768px) 100vw, 800px")} fetchPriority={index === 0 ? "high" : "auto"} loading="eager" decoding="async" alt={offer.title} className="pointer-events-none h-full w-full object-cover" draggable={false} />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171923]/95 via-[#171923]/35 to-[#171923]/10" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#171923]/50 via-transparent to-transparent" />
 

@@ -22,8 +22,13 @@ export async function sendEmailOtp(email, purpose = "registration", subjectId = 
   const code = String(crypto.randomInt(100000, 1000000));
   try {
     await sendOtpEmail(email, code, purpose.startsWith("reset-"));
-  } catch (error) {
-    console.error("OTP email delivery failed:", error.message);
+  } catch {
+    console.error(JSON.stringify({ event: "otp_delivery_failed" }));
+    try {
+      await (await getMongoDb()).collection("ops_health").updateOne(
+        { _id: "otp" }, { $set: { lastFailure: new Date() }, $inc: { failures: 1 } }, { upsert: true }
+      );
+    } catch { /* Preserve the original delivery failure. */ }
     throw new ApiError("Unable to send verification code. Please try again.", 503);
   }
   await (await getMongoDb()).collection("otp_challenges").updateOne(

@@ -74,3 +74,12 @@ security-audit-skill-main/
 # Generated Next.js declarations and local skill metadata
 next-env.d.ts
 skills-lock.json
+
+.next-dev/
+
+# Database backups and encrypted archives
+*.archive.age
+*.bson
+
+# Local development services
+/.local/

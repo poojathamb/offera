@@ -5,6 +5,7 @@ import {
   validateSession,
   revokeSession,
   sessionMaxAge,
+  hashSessionId,
 } from "@/lib/session";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
@@ -51,6 +52,12 @@ async function verifiedCookie(req, role) {
   } catch {
     return null;
   }
+}
+
+export async function customerDeviceSession(req) {
+  const payload = await verifiedCookie(req, "CUSTOMER");
+  if (!payload?.sid) return null;
+  return { sessionIdHash: hashSessionId(payload.sid), expiresAt: new Date(payload.exp * 1000) };
 }
 
 export async function getSession(req, expectedRoles, { refresh = true } = {}) {
@@ -110,6 +117,9 @@ export async function getSession(req, expectedRoles, { refresh = true } = {}) {
       name: user.name,
       email: user.email,
       phone: user.phone,
+      adminRole: role === "ADMIN" ? (user.adminRole ?? "SUPER") : undefined,
+      requestPath: new URL(req.url).pathname,
+      requestMethod: req.method,
       mustChangePassword: Boolean(user.mustChangePassword),
       phoneVerified: Boolean(user.phoneVerified),
     };

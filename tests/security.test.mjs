@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCsrfToken, verifyCsrfToken, csrfBinding } from "../src/lib/csrf.mjs";
 import { clientAddress, roleAllowed, ownedClaimFilter, processClaim } from "../src/lib/security-policy.mjs";
-import { totpAt, matchingStep } from "../src/lib/totp.mjs";
+import { totpAt, matchingStep, adminTotpStep } from "../src/lib/totp.mjs";
 
 process.env.JWT_SECRET = "test-only-secret-at-least-32-bytes-long";
 
@@ -40,4 +40,17 @@ test("TOTP matches RFC 6238 SHA-1 vector and rejects invalid codes", () => {
   assert.equal(totpAt(secret, 1), "287082");
   assert.equal(matchingStep(secret, "287082", 59000), 1);
   assert.equal(matchingStep(secret, "invalid", 59000), null);
+});
+
+test("local admin clock drift is tolerated without widening production verification", () => {
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  const now = 3000000;
+  const ahead = totpAt(secret, 102);
+  const behind = totpAt(secret, 97);
+  assert.equal(adminTotpStep(secret, ahead, now, "development"), 102);
+  assert.equal(adminTotpStep(secret, behind, now, "development"), 97);
+  assert.equal(adminTotpStep(secret, ahead, now, "production"), null);
+  assert.equal(adminTotpStep(secret, behind, now, "production"), null);
+  assert.equal(adminTotpStep(secret, totpAt(secret, 104), now, "development"), null);
+  assert.equal(adminTotpStep(secret, totpAt(secret, 101), now, "production"), 101);
 });

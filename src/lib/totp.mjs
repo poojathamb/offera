@@ -26,11 +26,21 @@ export function totpAt(secret, step) {
   const offset = digest[19] & 15;
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, "0");
 }
-export function matchingStep(secret, code, now = Date.now()) {
+export function matchingStep(secret, code, now = Date.now(), window = 1) {
   if (!/^\d{6}$/.test(String(code))) return null;
+  if (!Number.isInteger(window) || window < 0 || window > 3) throw new RangeError("Invalid TOTP window");
   const step = Math.floor(now / 30000);
-  for (const n of [step, step - 1, step + 1]) {
+  const candidates = [step];
+  for (let offset = 1; offset <= window; offset++) candidates.push(step - offset, step + offset);
+  for (const n of candidates) {
+    if (n < 0) continue;
     if (crypto.timingSafeEqual(Buffer.from(totpAt(secret, n)), Buffer.from(String(code)))) return n;
   }
   return null;
+}
+
+// Local development machines can have an unsynchronized system clock.
+// Deployed environments retain the standard one-step tolerance.
+export function adminTotpStep(secret, code, now = Date.now(), environment = process.env.NODE_ENV) {
+  return matchingStep(secret, code, now, environment === "development" ? 3 : 1);
 }

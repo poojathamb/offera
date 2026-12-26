@@ -1,12 +1,12 @@
 import { profileChanges } from "@/lib/merchant-profile";
 import { visitProof } from "@/lib/visit-proof";
-import { db } from "@/db";
+import { activeSchedule } from "@/lib/active-schedule";
+import { db, getMongoDb } from "@/db";
 import { merchants, categories, cities, areas, offers } from "@/db/schema";
 import { and, eq, gte, lte } from "@/db/query";
 import { handle, ok, readBody, ApiError, requireAuth } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
-import { offerQuery, shapeOffer, areaMap } from "@/lib/queries";
+import { offerQuery, shapeOffer } from "@/lib/queries";
 
 export const runtime = "nodejs";
 
@@ -30,7 +30,6 @@ async function fullMerchant(m) {
 }
 
 export const GET = handle(async (req, ctx) => {
-  await ensureSeeded();
   const { id } = await ctx.params;
 
   if (id === "me") {
@@ -51,12 +50,13 @@ export const GET = handle(async (req, ctx) => {
   const [m] = await db.select().from(merchants).where(eq(merchants.id, Number(id)));
   if (!m || m.status !== "APPROVED") throw new ApiError("Business not found.", 404);
   const now = new Date();
-  const areasById = await areaMap();
   const rows = await offerQuery().where(
-    and(eq(offers.merchantId, m.id), eq(offers.status, "APPROVED"), lte(offers.startsAt, now), gte(offers.expiresAt, now))
+    and(eq(offers.merchantId, m.id), eq(offers.status, "APPROVED"), lte(offers.startsAt, now), gte(offers.expiresAt, now), activeSchedule(now))
   );
   const customer = await getSession(req, ["CUSTOMER"]);
-  return ok({ visit: await visitProof(customer, m.id), merchant: await fullMerchant(m), offers: rows.map((r) => shapeOffer(r, areasById[r.mAreaId])) });
+  const following = customer && await (await getMongoDb()).collection("store_follows")
+    .findOne({ _id: customer.uid, "stores.id": m.id }, { projection: { _id: 1 } });
+  return ok({ following: Boolean(following), visit: await visitProof(customer, m.id), merchant: await fullMerchant(m), offers: rows.map((r) => shapeOffer(r)) });
 });
 
 export const PATCH = handle(async (req, ctx) => {

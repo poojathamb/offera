@@ -2,16 +2,15 @@ import { uniqueCategories, categoryKey } from "@/lib/category-dedupe.mjs";
 import { db } from "@/db";
 import { categories, offers } from "@/db/schema";
 import { asc, eq, sql } from "@/db/query";
-import { handle, ok, readBody, ApiError, requireAuth, str, audit } from "@/lib/http";
+import { referenceRows, handle, ok, readBody, ApiError, requireAuth, str, audit } from "@/lib/http";
 import { getSession } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req) => {
-  await ensureSeeded();
   const admin = req.nextUrl.searchParams.get("admin") === "1";
-  const rows = await db.select().from(categories).orderBy(asc(categories.sortOrder));
+  const load = () => db.select().from(categories).orderBy(asc(categories.sortOrder));
+  const rows = req.nextUrl.searchParams.get("admin") === "1" ? await load() : await referenceRows("categories", load);
   if (admin) {
     requireAuth(await getSession(req), ["ADMIN"]);
     const counts = await db.select({ categoryId: offers.categoryId, n: sql`count(*)::int` }).from(offers).groupBy(offers.categoryId);

@@ -88,7 +88,7 @@ export function sendOtpEmail(to, code, reset = false) {
     await client.command(`RCPT TO:<${to}>`, 250, 251);
     await client.command("DATA", 354);
     const logo = await readFile(path.join(process.cwd(), "public", "offera-mark.png"));
-    const { body } = otpEmailContent(code, logo, reset);
+    const { body } = otpEmailContent(code, logo, reset, to);
     const message = [
       `From: OfferA <${from}>`, `To: ${to}`, reset ? "Subject: Your OfferA password reset code" : "Subject: Your OfferA verification code",
       `Date: ${new Date().toUTCString()}`, "MIME-Version: 1.0", body,

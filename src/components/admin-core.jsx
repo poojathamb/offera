@@ -393,7 +393,9 @@ export function CustomersSection() {
 
 /* ---------------- FRAUD ---------------- */
 export function FraudSection() {
-  const { data, loading } = useFetch("/admin/fraud");
+  const { data, loading, reload } = useFetch("/admin/fraud");
+  const { toast } = useApp();
+  const [note, setNote] = useState("");
   const [open, setOpen] = useState(null);
   return (
     <div>
@@ -404,7 +406,7 @@ export function FraudSection() {
         <div className="space-y-3">
           {data.flags.map((f) => (
             <div key={f.phone} className="card p-4">
-              <button className="flex w-full flex-wrap items-center gap-3 text-left" onClick={() => setOpen(open === f.phone ? null : f.phone)}>
+              <button className="flex w-full flex-wrap items-center gap-3 text-left" onClick={() => { setNote(""); setOpen(open === f.phone ? null : f.phone); }}>
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rosex"><ShieldAlert size={17} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-extrabold text-ink">{f.name} <span className="font-mono text-[12px] font-bold text-muted">+91 {f.phone}</span></p>
@@ -416,6 +418,13 @@ export function FraudSection() {
               </button>
               {open === f.phone && (
                 <div className="mt-3 space-y-2 border-t border-line pt-3">
+                  {f.reviewedAt && <p className="text-sm text-muted">Reviewed {fmtDateTime(f.reviewedAt)}</p>}
+                  <textarea className="input" aria-label="Review note" placeholder="Review note" maxLength={500}
+                    value={note} onChange={e => setNote(e.target.value)} />
+                  <button className="btn-outline" disabled={note.trim().length < 3} onClick={async () => {
+                    try { await api("/admin/fraud", { method: "PATCH", body: { phone: f.phone, note } }); setNote(""); reload(); toast("Review saved."); }
+                    catch (e) { toast(e.message, "error"); }
+                  }}>Save review</button>
                   {f.offers.slice(0, 8).map((o, i) => (
                     <div key={i} className="flex items-center gap-2.5 text-[12px] font-semibold text-muted">
                       <StatusPill status={o.status} kind="claim" />

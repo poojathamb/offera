@@ -1,3 +1,5 @@
+import { isAllowedImage } from "@/lib/image-policy.mjs";
+import { beginAuthRateLimit, limitLocalAuth } from "@/lib/auth-rate-limit";
 import { createCsrfToken, verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
 import { createAdminChallenge, adminSetup, completeAdminMfa, challengeCookie, challengeOptions } from "@/lib/admin-mfa";
 import { recoverPassword } from "@/lib/password-recovery";
@@ -7,7 +9,6 @@ import { customers, users, merchants, cities, categories } from "@/db/schema";
 import { eq } from "@/db/query";
 import { handle, ok, readBody, ApiError, rateLimit, clientIp, str, notify, audit, requireAuth } from "@/lib/http";
 import { getSession, getMerchantFor, verifyPassword, hashPassword, setSessionCookie, clearSessionCookies } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 import { isValidPhone, normalizePhone } from "@/lib/constants";
 import { isOtpVerificationSkipped, sendEmailOtp, verifyEmailOtp } from "@/lib/otp";
 
@@ -84,11 +85,13 @@ export const POST = handle(async (req, ctx) => {
   const { action } = await ctx.params;
   if (!["forgot-password", "reset-password", "logout", "admin-mfa-setup", "admin-mfa-verify", "customer-login", "merchant-login", "admin-login", "login", "customer-register", "customer-otp", "login-otp", "merchant-register", "register", "change-password"].includes(action)) throw new ApiError("Not found", 404);
   if (action === "logout") return clearSessionCookies(NextResponse.json({ ok: true }), req);
-  await ensureSeeded();
-  await rateLimit(`${action}:${clientIp(req)}`, action.includes("login") ? 10 : 5, action.includes("login") ? 5 * 60000 : 10 * 60000);
+  const localScope = await beginAuthRateLimit(req, action);
   const b = await readBody(req);
+  if (localScope) await limitLocalAuth(req, action, b);
   if (action === "forgot-password" || action === "reset-password") return recoverPassword(action, b);
-  if (action === "admin-mfa-setup") return ok(await adminSetup(req));
+  if (action === "admin-mfa-setup") return Response.json(await adminSetup(req), {
+    headers: { "Cache-Control": "no-store" },
+  });
   if (action === "admin-mfa-verify") {
     const { user, recoveryCodes } = await completeAdminMfa(req, String(b.code || "").trim());
     const res = NextResponse.json({ ok: true, recoveryCodes, mustChangePassword: Boolean(user.mustChangePassword) });
@@ -193,6 +196,9 @@ export const POST = handle(async (req, ctx) => {
     const [city] = await db.select().from(cities).where(eq(cities.id, Number(b.cityId)));
     const [cat] = await db.select().from(categories).where(eq(categories.id, Number(b.categoryId)));
     if (!city || !cat) throw new ApiError("Select a valid city and category.");
+    for (const url of [b.logoUrl, b.coverUrl]) {
+      if (url && !isAllowedImage(url)) throw new ApiError("Choose a valid business image.");
+    }
     let user;
     try {
       [user] = await db.insert(users).values({ name: ownerName, email, phone, passwordHash: hashPassword(password), role: "MERCHANT", status: "PENDING" }).returning();

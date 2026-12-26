@@ -1,21 +1,35 @@
-import { db } from "@/db";
+import { paymentReceipt } from "@/lib/receipt.mjs";
+import { paymentConfigured, gateway, signatureMatches, settlePayment } from "@/lib/payments";
+import { db, getMongoDb } from "@/db";
 import { subscriptions, merchants, offers } from "@/db/schema";
 import { and, eq, desc, gte, or } from "@/db/query";
 import { handle, ok, readBody, ApiError, requireAuth, getSetting, notify, audit } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 import { PLAN_DEFAULTS } from "@/lib/constants";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req, ctx) => {
-  await ensureSeeded();
   const { action } = await ctx.params;
   const plans = await getSetting("plans", PLAN_DEFAULTS);
   const paymentsEnabled = await getSetting("paymentsEnabled", false);
 
   if (action === "plans") {
-    return ok({ plans, paymentsEnabled, razorpayConfigured: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) });
+    return ok({ plans, paymentsEnabled, razorpayConfigured: paymentConfigured() });
+  }
+  if (action === "receipt") {
+    const session = requireAuth(await getSession(req, ["MERCHANT"]), ["MERCHANT"]);
+    const merchant = await getMerchantFor(session);
+    const ref = req.nextUrl.searchParams.get("paymentRef") || "";
+    if (!merchant || !/^pay_[a-zA-Z0-9]+$/.test(ref)) throw new ApiError("Receipt not found.", 404);
+    const order = await (await getMongoDb()).collection("payment_orders").findOne({
+      merchantId: merchant.id, paymentId: ref, status: "PAID"
+    });
+    if (!order) throw new ApiError("Receipt not found.", 404);
+    return new Response(paymentReceipt(order, merchant), { headers: {
+      "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
+    } });
   }
   if (action === "me") {
     const session = requireAuth(await getSession(req), ["MERCHANT"]);
@@ -38,24 +52,28 @@ export const POST = handle(async (req, ctx) => {
   const plans = await getSetting("plans", PLAN_DEFAULTS);
   const paymentsEnabled = await getSetting("paymentsEnabled", false);
 
+  if (action === "verify") {
+    const b = await readBody(req);
+    if (!signatureMatches(String(b.orderId) + "|" + String(b.paymentId), b.signature, process.env.RAZORPAY_KEY_SECRET))
+      throw new ApiError("Invalid payment signature.", 403);
+    await settlePayment(b.orderId, b.paymentId, m.id);
+    return ok({ ok: true });
+  }
   if (action === "subscribe") {
     const b = await readBody(req);
     const plan = plans.find((p) => p.code === b.plan);
     if (!plan) throw new ApiError("Select a valid plan.");
     if (plan.code === m.plan) throw new ApiError("You are already on this plan.");
 
-    // Razorpay-ready: when payments are enabled + keys configured, create an order
-    // and let the client complete checkout before activation.
-    if (paymentsEnabled && plan.price > 0 && process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-      const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64");
-      const res = await fetch("https://api.razorpay.com/v1/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Basic ${auth}` },
-        body: JSON.stringify({ amount: plan.price * 100, currency: "INR", receipt: `dl-${m.id}-${Date.now()}`, notes: { merchantId: String(m.id), plan: plan.code } }),
+    if (paymentsEnabled && plan.price > 0) {
+      if (!paymentConfigured()) throw new ApiError("Payments are temporarily unavailable.", 503);
+      const amount = Math.round(plan.price * 100);
+      const order = await gateway("orders", { method: "POST",
+        body: JSON.stringify({ amount, currency: "INR", receipt: "offera-" + m.id + "-" + Date.now() }) });
+      await (await getMongoDb()).collection("payment_orders").insertOne({
+        _id: order.id, merchantId: m.id, plan: plan.code, amount, status: "CREATED", createdAt: new Date()
       });
-      if (!res.ok) throw new ApiError("Could not start payment. Please try again.", 502);
-      const order = await res.json();
-      return ok({ checkout: { orderId: order.id, amount: order.amount, currency: "INR", keyId: process.env.RAZORPAY_KEY_ID, plan: plan.code } });
+      return ok({ checkout: { orderId: order.id, amount, currency: "INR", keyId: process.env.RAZORPAY_KEY_ID, plan: plan.code } });
     }
 
     await activatePlan(m, plan, paymentsEnabled ? "RAZORPAY-PENDING" : "DEMO-ACTIVATION");

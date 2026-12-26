@@ -22,11 +22,12 @@ function timeAgo(d) {
 
 const TYPE_ICON = { OFFER: TicketPercent, CLAIM: Sparkles, SYSTEM: Megaphone, INFO: Info };
 
-export function NotificationBell({ scope = "customer", align = "right" }) {
+export function NotificationBell({ account = "guest", scope = "customer", align = "right" }) {
   const { city } = useApp();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
-  const [readIds, setReadIds] = useState(() => readLS("dl_read_notifs", []));
+  const readKey = "dl_read_notifs_" + account;
+  const [readIds, setReadIds] = useState(() => readLS(readKey, []));
   const [loading, setLoading] = useState(false);
   const ref = useRef(null);
 
@@ -34,20 +35,23 @@ export function NotificationBell({ scope = "customer", align = "right" }) {
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
     const path = scope === "customer" ? `/notifications?cityId=${city.id || ""}` : "/notifications";
     api(path)
       .then(async (j) => {
+        if (!active) return;
         setItems(j.notifications || []);
         if (scope === "customer") {
           const ids = [...new Set([...readIds, ...(j.notifications || []).map((n) => n.id)])].slice(-200);
           setReadIds(ids);
-          writeLS("dl_read_notifs", ids);
+          writeLS(readKey, ids);
         } else if ((j.notifications || []).some((n) => !n.read)) {
           await api("/notifications", { method: "PATCH", body: { all: true } }).catch(() => {});
         }
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, city.id]);
 
@@ -62,7 +66,11 @@ export function NotificationBell({ scope = "customer", align = "right" }) {
   // lightweight badge refresh
   useEffect(() => {
     const path = scope === "customer" ? `/notifications?cityId=${city.id || ""}` : "/notifications";
-    api(path).then((j) => setItems(j.notifications || [])).catch(() => {});
+    let active = true;
+    const refresh = () => api(path).then(j => { if (active) setItems(j.notifications || []); }).catch(() => {});
+    refresh();
+    window.addEventListener("store-follow-changed", refresh);
+    return () => { active = false; window.removeEventListener("store-follow-changed", refresh); };
   }, [city.id, scope]);
 
   return (
@@ -97,12 +105,14 @@ export function NotificationBell({ scope = "customer", align = "right" }) {
                 {items.map((n) => {
                   const I = TYPE_ICON[n.type] || Info;
                   return (
-                    <div key={n.id} className="flex gap-3 border-b border-line/60 px-4 py-3 last:border-0 hover:bg-paper/70">
+                    <div key={n.id} className="relative flex gap-3 border-b border-line/60 px-4 py-3 last:border-0 hover:bg-paper/70">
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
                         <I size={14} />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[12.5px] font-bold leading-snug text-ink">{n.title}</p>
+                        <p className="text-[12.5px] font-bold leading-snug text-ink">{n.offerId
+                          ? <Link href={"/offer/" + n.offerId} onClick={() => setOpen(false)} className="after:absolute after:inset-0">{n.title}</Link>
+                          : n.title}</p>
                         <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{n.body}</p>
                         <p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-muted/70">{timeAgo(n.createdAt)}</p>
                       </div>
@@ -191,7 +201,7 @@ export function TopNav() {
           )}
         </div>
         <div className="flex items-center gap-1 sm:gap-2">
-          {!loading && <NotificationBell scope={role === "MERCHANT" || role === "ADMIN" ? "server" : "customer"} />}
+          {!loading && <NotificationBell key={String(role) + user?.uid} account={user?.uid} scope={role === "MERCHANT" || role === "ADMIN" ? "server" : "customer"} />}
           <LanguageSelector />
           {!loading && <div className="hidden sm:block"><ThemeControl /></div>}
           {!loading && portalRole ? (

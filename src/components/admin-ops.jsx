@@ -247,7 +247,7 @@ export function SubscriptionsSection() {
   };
 
   if (loading && !data) return <Busy />;
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.role === "ADMIN" && (!user.adminRole || user.adminRole === "SUPER");
 
   return (
     <div>
@@ -294,6 +294,7 @@ export function SubscriptionsSection() {
 /* ---------------- REPORTS ---------------- */
 export function ReportsSection() {
   const { toast } = useApp();
+  const { user } = useAuth();
   const an = useFetch("/analytics/admin");
   const exportClaims = async () => {
     try {
@@ -306,7 +307,7 @@ export function ReportsSection() {
   return (
     <div>
       <DashHead title="Reports & Analytics" sub="Platform-wide performance">
-        <button className="btn-outline btn-sm" onClick={exportClaims}><Download size={13} />{" "}<Localized text={" Export claims report"} /></button>
+        {user?.adminRole !== "FINANCE" && <button className="btn-outline btn-sm" onClick={exportClaims}><Download size={13} />{" "}<Localized text={" Export claims report"} /></button>}
       </DashHead>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard title="Activity trend" sub="Claims · redemptions · new offers (14 days)">
@@ -343,9 +344,9 @@ export function TeamSection() {
   const { user } = useAuth();
   const { data, loading, reload } = useFetch("/admin/users");
   const [add, setAdd] = useState(false);
-  const [f, setF] = useState({ name: "", email: "", password: "", role: "ADMIN" });
+  const [f, setF] = useState({ name: "", email: "", password: "", adminRole: "SUPPORT" });
   const [busy, setBusy] = useState(false);
-  const isAdmin = user?.role === "ADMIN";
+  const isAdmin = user?.role === "ADMIN" && (!user.adminRole || user.adminRole === "SUPER");
 
   const create = async () => {
     setBusy(true);
@@ -353,7 +354,7 @@ export function TeamSection() {
       await api("/admin/users", { method: "POST", body: f });
       toast("Team member created.");
       setAdd(false);
-      setF({ name: "", email: "", password: "", role: "ADMIN" });
+      setF({ name: "", email: "", password: "", adminRole: "SUPPORT" });
       reload();
     } catch (e) { toast(e.message, "error"); } finally { setBusy(false); }
   };
@@ -380,7 +381,13 @@ export function TeamSection() {
               <td className="table-td">
                 <span className="pill border-primary/20 bg-primary-soft text-primary">{u.role}</span>
               </td>
-              <td className="table-td text-muted">{u.businessName || "—"}</td>
+              <td className="table-td text-muted">{u.businessName || "—"}
+                {isAdmin && u.role === "ADMIN" && u.id !== user?.uid && <select aria-label="Admin permissions" className="input mt-1"
+                  value={u.adminRole || "SUPER"} onChange={async e => {
+                    try { await api("/admin/users/" + u.id, { method: "PATCH", body: { adminRole: e.target.value } }); reload(); }
+                    catch (err) { toast(err.message, "error"); }
+                  }}>{["SUPER", "MODERATOR", "SUPPORT", "FINANCE"].map(r => <option key={r}>{r}</option>)}</select>}
+              </td>
               <td className="table-td text-muted">{fmtDate(u.createdAt)}</td>
               <td className="table-td">{isAdmin && u.role !== "MERCHANT" && u.id !== user?.uid ? <Toggle checked={u.active} onChange={() => toggle(u)} /> : <span className="text-[11px] font-bold text-muted">{u.active ? <Localized text={"Yes"} /> : <Localized text={"No"} />}</span>}</td>
             </tr>
@@ -393,9 +400,11 @@ export function TeamSection() {
           <Field label="Email"><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Temporary password" hint="Min 8 characters"><input className="input" type="text" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           <Field label="Role">
-            <select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-              <option value="ADMIN"><Localized text={"Administrator"} /></option>
-              <option value="ADMIN"><Localized text={"Admin — full access"} /></option>
+            <select className="input" value={f.adminRole} onChange={(e) => setF({ ...f, adminRole: e.target.value })}>
+              <option value="SUPER">Super admin</option>
+              <option value="MODERATOR">Moderator</option>
+              <option value="SUPPORT">Support</option>
+              <option value="FINANCE">Finance</option>
             </select>
           </Field>
           <button className="btn-primary w-full" onClick={create} disabled={busy}>{busy ? <Localized text={"Creating…"} /> : <Localized text={"Create member"} />}</button>

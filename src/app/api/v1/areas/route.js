@@ -1,18 +1,16 @@
 import { db } from "@/db";
 import { areas, cities } from "@/db/schema";
 import { and, asc, eq } from "@/db/query";
-import { handle, ok, readBody, ApiError, requireAuth, str, audit } from "@/lib/http";
+import { referenceRows, handle, ok, readBody, ApiError, requireAuth, str, audit } from "@/lib/http";
 import { getSession } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req) => {
-  await ensureSeeded();
   const cityId = Number(req.nextUrl.searchParams.get("cityId"));
-  const rows = cityId
+  const rows = await referenceRows("areas-" + (cityId || 0), async () => cityId
     ? await db.select().from(areas).where(eq(areas.cityId, cityId)).orderBy(asc(areas.name))
-    : await db.select().from(areas).orderBy(asc(areas.cityId), asc(areas.name));
+    : await db.select().from(areas).orderBy(asc(areas.cityId), asc(areas.name)));
   return ok({ areas: rows });
 });
 

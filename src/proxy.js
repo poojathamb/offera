@@ -25,10 +25,10 @@ export async function proxy(request) {
   }
   if (request.method === "OPTIONS") return response;
   response.headers.set("Content-Security-Policy", process.env.NODE_ENV === "production"
-    ? "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; connect-src 'self' https:; upgrade-insecure-requests"
+    ? "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; connect-src 'self' https:; upgrade-insecure-requests"
     : "default-src 'self' https:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; connect-src 'self' https:;");
 
-  const customerProtected = pathname === "/profile" || pathname === "/my-claims";
+  const customerProtected = pathname === "/profile" || pathname === "/my-claims" || pathname === "/support";
   const merchantProtected = pathname.startsWith("/merchant") && !["/merchant/login", "/merchant/register"].includes(pathname);
   const adminProtected = pathname.startsWith("/admin") && pathname !== "/admin/login";
   if (customerProtected && !request.cookies.has("dl_customer_session")) {

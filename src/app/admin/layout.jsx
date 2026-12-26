@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Store, Tags, Ticket, Users, Map, Megaphone, CreditCard, BarChart3, ShieldAlert, UserCog, ScrollText, Settings,
 } from "lucide-react";
+import { adminAllowed } from "@/lib/operations.mjs";
 import { DashShell } from "@/components/dash";
 import { useAuth, useFetch } from "@/lib/client";
 
@@ -23,9 +24,11 @@ export default function AdminLayout({ children }) {
     { href: "/admin/notifications", label: "Notifications", icon: Megaphone },
     { href: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard },
     { href: "/admin/reports", label: "Reports", icon: BarChart3 },
+    { href: "/admin/disputes", label: "Disputes", icon: Ticket },
     { href: "/admin/fraud", label: "Fraud Monitor", icon: ShieldAlert },
     { href: "/admin/team", label: "Team & Roles", icon: UserCog },
     { href: "/admin/audit", label: "Audit Log", icon: ScrollText },
+    { href: "/admin/health", label: "System health", icon: ShieldAlert },
     { href: "/admin/settings", label: "Settings", icon: Settings },
   ];
 
@@ -33,5 +36,7 @@ export default function AdminLayout({ children }) {
   // authenticated dashboard shell (which intentionally waits for an admin).
   if (pathname === "/admin/login") return children;
 
-  return <DashShell kind="ADMIN" nav={nav}>{children}</DashShell>;
+  const sections = { "Offers & Approval": "offers", "Categories & Cities": "settings", "Team & Roles": "users", "Audit Log": "audit", "Fraud Monitor": "fraud" };
+  const visible = nav.filter(n => n.href === "/admin" || adminAllowed(user?.adminRole, sections[n.label] || n.href.split("/").pop()));
+  return <DashShell kind="ADMIN" nav={visible}>{children}</DashShell>;
 }

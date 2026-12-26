@@ -1,15 +1,16 @@
 "use client";
+import Link from "next/link";
 import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 import { AccountProfile } from "@/components/account-profile";
 import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   UserRound, Ticket, Bookmark, Settings, Copy, Search, BellRing, ShieldCheck, FileText,
-  Trash2, LogOut, ChevronRight, Store, Smartphone,
+  Trash2, LogOut, ChevronRight, Store,
 } from "lucide-react";
+import { FollowSettings } from "@/components/follow-store";
 import { CustomerShell } from "@/components/nav";
 import { useApp } from "@/components/store";
 import { api, useAuth, useFetch } from "@/lib/client";
@@ -108,15 +109,6 @@ function SettingsTab() {
   const [busy, setBusy] = useState(false);
   const router = useRouter();
 
-  const enablePush = async () => {
-    if (!("Notification" in window)) return toast("Push isn't supported on this device.", "info");
-    const perm = await Notification.requestPermission();
-    if (perm === "granted") {
-      await api("/notifications", { method: "POST", body: { token: `web-${Date.now()}`, role: "CUSTOMER" } }).catch(() => {});
-      toast("Push alerts enabled for this device.");
-    } else toast("Push permission not granted — in-app alerts still work.", "info");
-  };
-
   const deleteAccount = async () => {
     setBusy(true);
     try {
@@ -142,6 +134,7 @@ function SettingsTab() {
 
   return (
     <div className="space-y-5">
+      <FollowSettings />
       <section className="card p-5" aria-labelledby="theme-heading">
         <h2 id="theme-heading" className="text-[14px] font-bold text-ink">{<Localized text={"Appearance"} />}</h2>
         <p className="mt-1 text-[12px] text-muted"><Localized text={"Choose how OfferA looks on this device."} /></p>
@@ -166,8 +159,6 @@ function SettingsTab() {
             </div>
           ))}
         </div>
-        <button onClick={enablePush} className="btn-outline btn-sm mt-5"><Smartphone size={13} />{" "}<Localized text={" Enable push on this device"} /></button>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted"><Localized text={"Push alerts only after you grant permission. We never blast every new offer to everyone."} /></p>
       </div>
 
       <div className="card divide-y divide-line">
