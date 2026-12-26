@@ -2,12 +2,22 @@
 import { Localized } from "@/components/localized";
 import { useState } from "react";
 import { Check, Crown, Loader2, Sparkles } from "lucide-react";
-import { api, useFetch, useAuth } from "@/lib/client";
+import { api, API_BASE, useFetch, useAuth } from "@/lib/client";
 import { useApp } from "@/components/store";
 import { DashHead, TableShell, Busy } from "@/components/dash";
 import { ConfirmModal } from "@/components/ui";
 import { fmtDate } from "@/lib/constants";
 
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Could not load checkout."));
+    document.head.appendChild(script);
+  });
+}
 export default function SubscriptionPage() {
   const { toast, t } = useApp();
   const { merchant, refresh } = useAuth();
@@ -20,7 +30,21 @@ export default function SubscriptionPage() {
     try {
       const j = await api("/subscriptions/subscribe", { method: "POST", body: { plan: target.code } });
       if (j.checkout) {
-        toast("Razorpay order created — complete checkout to activate (payments are in pilot).", "info");
+        await loadCheckout();
+        const checkout = new window.Razorpay({
+          key: j.checkout.keyId, order_id: j.checkout.orderId, amount: j.checkout.amount, currency: "INR",
+          name: "OfferA", description: target.name,
+          handler: async response => {
+            try {
+              await api("/subscriptions/verify", { method: "POST", body: {
+                orderId: response.razorpay_order_id, paymentId: response.razorpay_payment_id, signature: response.razorpay_signature
+              } });
+              toast("Payment verified. Your plan is active.");
+              await refresh(); reload();
+            } catch (e) { toast(e.message, "error"); }
+          }
+        });
+        checkout.open();
       } else {
         toast(`Welcome to ${target.name}! Your new limits are live 🎉`);
         await refresh();
@@ -104,7 +128,10 @@ export default function SubscriptionPage() {
                     </td>
                     <td className="table-td text-muted">{fmtDate(s.startedAt)}</td>
                     <td className="table-td text-muted">{fmtDate(s.expiresAt)}</td>
-                    <td className="table-td font-mono text-[11px] text-muted">{s.paymentRef || "—"}</td>
+                    <td className="table-td font-mono text-[11px] text-muted">
+                      {/^pay_[a-zA-Z0-9]+$/.test(s.paymentRef || "") ?
+                        <a className="text-primary underline" href={API_BASE + "/api/v1/subscriptions/receipt?paymentRef=" + encodeURIComponent(s.paymentRef)} target="_blank" rel="noopener noreferrer">Receipt</a> : s.paymentRef || "—"}
+                    </td>
                   </tr>
                 ))}
               </TableShell>

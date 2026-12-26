@@ -12,6 +12,8 @@ import { OfferCard } from "@/components/offer";
 import { discountLabel } from "@/lib/constants";
 
 const day = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(date));
+const minuteText = n => n == null ? "" : String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
+const timeMinute = s => s ? Number(s.split(":")[0]) * 60 + Number(s.split(":")[1]) : null;
 const endOfDay = (date) => date + "T23:59:59.999+05:30";
 
 export function ImageUpload({ value, onChange, label = "Offer image" }) {
@@ -77,6 +79,9 @@ export default function OfferForm({ merchant, initial, onSaved }) {
     terms: initial?.terms ?? "Present your Claim ID at the billing counter.\nCannot be combined with other offers.\nValid on all days unless mentioned.",
     startsAt: day(initial?.startsAt || Date.now()),
     expiresAt: day(initial?.expiresAt || Date.now() + 14 * 86400000),
+    weekdays: initial?.weekdays || [],
+    dailyStartMinute: initial?.dailyStartMinute ?? null,
+    dailyEndMinute: initial?.dailyEndMinute ?? null,
     maxClaims: initial?.maxClaims ?? 100,
     maxPerPhone: initial?.maxPerPhone ?? 1,
   }));
@@ -226,6 +231,18 @@ export default function OfferForm({ merchant, initial, onSaved }) {
         <details className="space-y-4" open={step === 2 ? true : undefined}>
           <summary className="cursor-pointer text-sm font-bold text-primary">{t('More options')}</summary>
           <Field label="Start date"><input className="input" type="date" value={f.startsAt} onChange={(e) => set("startsAt", e.target.value)} required /></Field>
+          <Field label="Repeat on weekdays" hint="Leave all unchecked for every day. Times use India Standard Time.">
+            <div className="flex flex-wrap gap-3">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name, day) =>
+                <label key={day} className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" checked={f.weekdays.includes(day)} onChange={e => set("weekdays", e.target.checked ? [...f.weekdays, day] : f.weekdays.filter(d => d !== day))} />{t(name)}
+                </label>)}
+            </div>
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Daily start time"><input className="input" type="time" value={minuteText(f.dailyStartMinute)} onChange={e => set("dailyStartMinute", timeMinute(e.target.value))} /></Field>
+            <Field label="Daily end time"><input className="input" type="time" value={minuteText(f.dailyEndMinute)} onChange={e => set("dailyEndMinute", timeMinute(e.target.value))} /></Field>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Maximum claims" hint="0 = unlimited">
               <input className="input" type="number" min={0} max={100000} value={f.maxClaims} onChange={(e) => set("maxClaims", e.target.value)} />

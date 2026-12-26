@@ -1,3 +1,5 @@
+import { parseSchedule, nextScheduledAt } from "./offer-schedule.mjs";
+import { isAllowedImage } from "@/lib/image-policy.mjs";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { eq } from "@/db/query";
@@ -18,7 +20,7 @@ export async function validateOfferBody(b, categoryId) {
   }
   const photos = images.map(value => {
     const url = str(value, { min: 4, max: 2000, label: "Offer photo" });
-    if (!/^https?:\/\//.test(url) && !/^\/api\/v1\/uploads\?name=[A-Za-z0-9._-]+$/.test(url)) {
+    if (!isAllowedImage(url)) {
       throw new ApiError("Choose a valid offer photo.");
     }
     return url;
@@ -33,5 +35,8 @@ export async function validateOfferBody(b, categoryId) {
   const maxClaims = num(b.maxClaims, { min: 0, max: 100000, label: "Maximum claims" });
   const maxPerPhone = Math.max(1, num(b.maxPerPhone, { min: 1, max: 10, label: "Claims per phone", def: 1 }));
   const terms = str(b.terms || "", { max: 2000, label: "Terms" });
-  return { title, description, categoryId: cat.id, discountType, discountValue, imageUrl, photos, terms, startsAt, expiresAt, maxClaims, maxPerPhone };
+  const schedule = parseSchedule(b);
+  if (!schedule) throw new ApiError("Choose valid weekdays and a daily time range ending after it starts.");
+  if (!nextScheduledAt({ ...schedule, startsAt, expiresAt })) throw new ApiError("No scheduled hours remain before expiry.");
+  return { ...schedule, title, description, categoryId: cat.id, discountType, discountValue, imageUrl, photos, terms, startsAt, expiresAt, maxClaims, maxPerPhone };
 }

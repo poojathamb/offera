@@ -24,3 +24,18 @@ self.addEventListener("fetch", (event) => {
     fetch(request).catch(async () => (await caches.match("/offline.html")) || Response.error())
   );
 });
+
+self.addEventListener("push", event => {
+  if (!event.data) return;
+  const { title, body, offerId } = event.data.json();
+  if (!Number.isSafeInteger(offerId) || offerId <= 0) return;
+  event.waitUntil(self.registration.showNotification(title, {
+    body, icon: "/offera-mark.png", tag: "offera-offer-" + offerId, data: { offerId },
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const id = event.notification.data?.offerId;
+  if (Number.isSafeInteger(id) && id > 0) event.waitUntil(self.clients.openWindow("/offer/" + id));
+});

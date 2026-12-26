@@ -1,14 +1,14 @@
-import { db } from "@/db";
+import { adminAllowed } from "@/lib/operations.mjs";
+import { storeFeed } from "@/lib/store-alerts.mjs";
+import { db, getMongoDb } from "@/db";
 import { notifications, merchants, pushTokens } from "@/db/schema";
 import { and, eq, desc, inArray, isNull, or } from "@/db/query";
 import { handle, ok, readBody, ApiError, requireAuth, str, audit, notify, rateLimit, clientIp } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req) => {
-  await ensureSeeded();
   const session = await getSession(req);
   const sp = req.nextUrl.searchParams;
   let cond;
@@ -16,14 +16,19 @@ export const GET = handle(async (req) => {
     const m = await getMerchantFor(session);
     if (!m) return ok({ notifications: [], unread: 0 });
     cond = and(eq(notifications.audience, "MERCHANT"), eq(notifications.merchantId, m.id));
-  } else if (session && session.role === "ADMIN") {
+  } else if (session && session.role === "ADMIN" && adminAllowed(session.adminRole, "notifications")) {
     cond = eq(notifications.audience, "ADMINS");
   } else {
     const cityId = Number(sp.get("cityId")) || 0;
     cond = and(eq(notifications.audience, "CUSTOMERS"), cityId ? or(eq(notifications.cityId, cityId), isNull(notifications.cityId)) : isNull(notifications.cityId));
   }
-  const rows = await db.select().from(notifications).where(cond).orderBy(desc(notifications.createdAt)).limit(30);
-  return ok({ notifications: rows, unread: rows.filter((r) => !r.read).length });
+  const [general, stores] = await Promise.all([
+    db.select().from(notifications).where(cond).orderBy(desc(notifications.createdAt)).limit(30),
+    session?.role === "CUSTOMER" ? storeFeed(await getMongoDb(), session.uid) : [],
+  ]);
+  const rows = [...general, ...stores].sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
+  return Response.json({ notifications: rows, unread: rows.filter(r => !r.read).length },
+    { headers: { "Cache-Control": "private, no-store" } });
 });
 
 export const PATCH = handle(async (req) => {

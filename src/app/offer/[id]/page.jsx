@@ -132,6 +132,11 @@ export default function OfferPage() {
 
                 <div className="card p-5">
                   <h2 className="text-[15px] font-bold text-ink"><Localized text={"Terms & Conditions"} /></h2>
+                  {(offer.weekdays?.length > 0 || offer.dailyStartMinute != null) && <p className="mt-2 text-sm text-muted">
+                    {offer.weekdays?.length > 0 && offer.weekdays.map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ")}
+                    {offer.dailyStartMinute != null && " · " + [offer.dailyStartMinute, offer.dailyEndMinute].map(n =>
+                      String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0")).join("–") + " IST"}
+                  </p>}
                   <ul className="mt-3 space-y-2.5">
                     {(offer.terms || "Present your Claim ID at the store.").split("\n").filter(Boolean).map((t, i) => (
                       <li key={i} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-muted">

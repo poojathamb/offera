@@ -1,3 +1,4 @@
+import { publish } from "@/lib/store-alerts.mjs";
 import { profileChanges } from "@/lib/merchant-profile";
 import { visitReport } from "@/lib/shop-visits.mjs";
 import { db, getMongoDb } from "@/db";
@@ -64,7 +65,7 @@ export const PATCH = handle(async (req, ctx) => {
     if (b.action === "approve") {
       if (m.status !== "APPROVED") throw new ApiError("Verify the merchant before approving their offers.", 409);
       update = { status: "APPROVED", rejectionReason: null };
-      note = `“${o.title}” is approved and live for customers 🎉`;
+      note = new Date(o.startsAt) > new Date() ? o.title + " is approved and scheduled." : o.title + " is approved and live.";
     } else if (b.action === "reject") {
       update = { status: "REJECTED", rejectionReason: str(b.reason, { min: 6, max: 300, label: "Rejection reason" }), featured: false };
       note = `“${o.title}” was rejected: ${update.rejectionReason}`;
@@ -92,7 +93,9 @@ export const PATCH = handle(async (req, ctx) => {
       throw new ApiError("Unknown action.");
     }
     update.updatedAt = new Date();
-    await db.update(offers).set(update).where(eq(offers.id, o.id));
+    if (b.action === "approve") {
+      if (!await publish(await getMongoDb(), o, update)) throw new ApiError("Offer changed. Refresh and try again.", 409);
+    } else await db.update(offers).set(update).where(eq(offers.id, o.id));
     if (note) await notify({ audience: "MERCHANT", merchantId: o.merchantId, title: "Offer moderation update", body: note, type: "OFFER" });
     await audit(session, `${b.action.toUpperCase()}_OFFER`, "offer", o.id, { title: o.title, reason: b.reason || null, force: !!b.force });
     return ok({ ok: true });
@@ -101,7 +104,15 @@ export const PATCH = handle(async (req, ctx) => {
   if (resource === "users") {
     if (session.role !== "ADMIN") throw new ApiError("Only admins can manage team accounts.", 403);
     const uid = Number(id);
-    if (uid === session.uid) throw new ApiError("You cannot deactivate your own account.");
+    if (uid === session.uid) throw new ApiError("You cannot modify your own account.");
+    if (b.adminRole !== undefined) {
+      if (!["SUPER", "MODERATOR", "SUPPORT", "FINANCE"].includes(b.adminRole)) throw new ApiError("Invalid admin role.");
+      const target = await (await getMongoDb()).collection("users").findOne({ id: uid, role: "ADMIN" });
+      if (!target) throw new ApiError("Admin not found.", 404);
+      await db.update(users).set({ adminRole: b.adminRole, sessionVersion: Number(target.sessionVersion || 0) + 1 }).where(eq(users.id, uid));
+      await audit(session, "UPDATE_ADMIN_ROLE", "user", uid, { adminRole: b.adminRole });
+      return ok({ ok: true });
+    }
     await db.update(users).set({ active: !!b.active }).where(eq(users.id, uid));
     await audit(session, b.active ? "ENABLE_USER" : "DISABLE_USER", "user", uid);
     return ok({ ok: true });

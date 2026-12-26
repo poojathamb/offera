@@ -161,7 +161,7 @@ export function DashHead({ title, sub, children }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[22px] font-extrabold tracking-tight text-ink sm:text-[26px]">{title}</h1>
+        <h1 className="text-[22px] font-extrabold tracking-tight text-ink sm:text-[26px]">{t(title)}</h1>
         {sub && <p className="mt-0.5 text-[13px] font-semibold text-muted">{t(sub)}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
@@ -213,7 +213,7 @@ const tooltipStyle = { color: "var(--color-ink)", background: "var(--color-surfa
 export function ChartCard({ title, sub, children, action }) {
   const { t } = useApp();
   return (
-    <div className="card p-4 sm:p-5">
+    <div className="card min-w-0 p-4 sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <h3 className="text-[14px] font-bold text-ink">{t(title)}</h3>

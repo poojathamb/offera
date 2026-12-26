@@ -1,0 +1,62 @@
+name: Marketplace checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_REPLICA_URI: mongodb://127.0.0.1:27017/offera_test?replicaSet=offeraCheck
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/offera_test?replicaSet=offeraCheck
+      VISIT_TEST_URI: mongodb://127.0.0.1:27017/offera_test?replicaSet=offeraCheck
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Start disposable replica set
+        run: |
+          docker run --name checks -d -p 127.0.0.1:27017:27017 mongo:8.0 --replSet offeraCheck --bind_ip_all
+          for i in {1..30}; do
+            docker exec checks mongosh --quiet --eval 'db.adminCommand({ping:1})' && break
+            sleep 2
+          done
+          docker exec checks mongosh --quiet --eval 'rs.initiate({_id:"offeraCheck",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          docker exec checks mongosh --quiet --eval 'assert.soon(()=>db.hello().isWritablePrimary)'
+      - run: npm test
+      - run: npm run test:replica
+      - run: npm run test:marketplace
+      - name: Encrypted backup and isolated restore rehearsal
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y age
+          export BACKUP_DIR=$(mktemp -d)
+          age-keygen -o "$BACKUP_DIR/key"
+          export BACKUP_RECIPIENT=$(age-keygen -y "$BACKUP_DIR/key")
+          export MONGO_BACKUP_CONFIG="$BACKUP_DIR/dump.yml"
+          echo "uri: mongodb://127.0.0.1:27017/?replicaSet=offeraCheck" > "$MONGO_BACKUP_CONFIG"
+          docker exec checks mongosh --quiet --eval 'db.getSiblingDB("drill").stores.insertOne({name:"Recovery"})'
+          docker cp "$MONGO_BACKUP_CONFIG" checks:/tmp/dump.yml
+          function mongodump() { docker exec checks mongodump --config=/tmp/dump.yml --archive --gzip --oplog; }
+          export -f mongodump
+          bash scripts/backup.sh
+          docker run --name restored -d mongo:8.0
+          for i in {1..30}; do
+            docker exec restored mongosh --quiet --eval 'db.adminCommand({ping:1})' && break
+            sleep 2
+          done
+          age -d -i "$BACKUP_DIR/key" "$BACKUP_DIR"/*.archive.age | docker exec -i restored mongorestore --archive --gzip --oplogReplay --stopOnError
+          docker exec restored mongosh --quiet --eval 'assert.eq(1,db.getSiblingDB("drill").stores.countDocuments({name:"Recovery"}))'
+      - run: docker build -t offera-check .

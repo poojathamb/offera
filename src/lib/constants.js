@@ -1,4 +1,5 @@
 // Shared, environment-safe constants and pure helpers (used by server + client).
+import { inSchedule } from "./offer-schedule.mjs";
 
 export const BRAND = {
   name: "OfferA",
@@ -62,7 +63,7 @@ export function discountLabel(o) {
 
 export function offerLive(o) {
   const now = Date.now();
-  return o.status === "APPROVED" && new Date(o.startsAt).getTime() <= now && new Date(o.expiresAt).getTime() >= now;
+  return o.status === "APPROVED" && new Date(o.startsAt).getTime() <= now && new Date(o.expiresAt).getTime() >= now && inSchedule(o, new Date(now));
 }
 
 export function fmtDate(d, opts) {

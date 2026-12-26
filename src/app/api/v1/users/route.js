@@ -17,6 +17,10 @@ export const POST = handle(async (req) => {
     .set({ customerName: "Deleted Customer", customerPhone: "deleted", customerId: null })
     .where(eq(claims.customerId, session.uid));
   await db.update(customers).set({ active: false, status: "DELETED", sessionVersion: Number(session.sessionVersion || 0) + 1 }).where(eq(customers.id, session.uid));
+  const raw = await getMongoDb();
+  await raw.collection("store_follows").deleteOne({ _id: session.uid });
+  await raw.collection("store_devices").deleteMany({ customerId: session.uid });
+  await raw.collection("disputes").updateMany({ customerId: session.uid }, { $set: { customerId: null } });
   return clearRoleSessionCookie(NextResponse.json({ ok: true }), req, "CUSTOMER");
 });
 

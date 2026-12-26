@@ -1,6 +1,7 @@
 "use client";
 import { Localized } from "@/components/localized";
 
+import { MerchantProgress } from "@/components/merchant-progress";
 import Link from "next/link";
 import { useApp } from "@/components/store";
 import { Tags, CheckCircle2, Clock, Ticket, Flame, Eye, ArrowRight, Crown } from "lucide-react";
@@ -35,7 +36,8 @@ export default function MerchantOverview() {
       </div>
 
 
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+      <MerchantProgress merchant={me.data?.merchant} stats={s} analytics={an.data} />
+      <div className="mt-5 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartCard title="Top offers" sub="By customer claims" action={<Link href="/merchant/offers" className="text-[12px] font-extrabold text-primary">{t("Manage")} →</Link>}>
           {an.data ? (
             <div className="space-y-2.5">

@@ -36,7 +36,7 @@ export const categories = defineTable("categories", ["id", "name", "slug", "icon
 export const users = defineTable("users", [
   "id", "name", "email", "username", "phone", "passwordHash", "role", "active", "status",
   "phoneVerified", "emailVerified", "mustChangePassword", "failedLoginAttempts", "lockedUntil", "sessionVersion",
-  "lastLoginAt", "createdAt", "updatedAt",
+  "lastLoginAt", "adminRole", "createdAt", "updatedAt",
 ], {
   role: "MERCHANT",
   active: true,
@@ -71,7 +71,7 @@ export const merchants = defineTable("merchants", [
 ], { description: "", status: "PENDING", verified: false, plan: "FREE", createdAt: now, updatedAt: now });
 export const offers = defineTable("offers", [
   "id", "merchantId", "cityId", "categoryId", "title", "description", "discountType", "discountValue", "imageUrl", "photos",
-  "terms", "startsAt", "expiresAt", "maxClaims", "maxPerPhone", "status", "rejectionReason", "featured",
+  "terms", "startsAt", "expiresAt", "weekdays", "dailyStartMinute", "dailyEndMinute", "maxClaims", "maxPerPhone", "status", "rejectionReason", "featured",
   "featuredOrder", "featuredUntil", "claimCount", "viewCount", "createdAt", "updatedAt",
 ], {
   description: "", discountType: "PERCENT", discountValue: 0, terms: "", startsAt: now, maxClaims: 0,

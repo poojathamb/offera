@@ -1,4 +1,5 @@
 "use client";
+import { FollowStore } from "@/components/follow-store";
 import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 
@@ -58,6 +59,7 @@ export default function BusinessPage() {
               </div>
             </motion.div>
 
+            <FollowStore key={m.id} id={m.id} initial={data.following} />
             <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="min-w-0">
                 <div className="card p-5">

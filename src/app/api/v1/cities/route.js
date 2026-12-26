@@ -1,15 +1,14 @@
 import { db } from "@/db";
 import { cities, merchants } from "@/db/schema";
 import { asc, eq, sql } from "@/db/query";
-import { handle, ok, readBody, ApiError, requireAuth, str, audit } from "@/lib/http";
+import { referenceRows, handle, ok, readBody, ApiError, requireAuth, str, audit } from "@/lib/http";
 import { getSession } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req) => {
-  await ensureSeeded();
-  const rows = await db.select().from(cities).orderBy(asc(cities.sortOrder));
+  const load = () => db.select().from(cities).orderBy(asc(cities.sortOrder));
+  const rows = req.nextUrl.searchParams.get("admin") === "1" ? await load() : await referenceRows("cities", load);
   if (req.nextUrl.searchParams.get("admin") === "1") {
     requireAuth(await getSession(req), ["ADMIN"]);
     const counts = await db.select({ cityId: merchants.cityId, n: sql`count(*)::int` }).from(merchants).groupBy(merchants.cityId);

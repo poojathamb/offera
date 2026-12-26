@@ -1,19 +1,19 @@
 import { matchingCategoryIds } from "@/lib/category-dedupe.mjs";
+import { activeSchedule } from "@/lib/active-schedule";
 import { db } from "@/db";
-import { offers, merchants, categories, cities } from "@/db/schema";
-import { and, eq, lte, gte, ilike, or, desc } from "@/db/query";
-import { handle, ok, readBody, ApiError, str, num, requireAuth, notify, getSetting } from "@/lib/http";import { getSession, getMerchantFor } from "@/lib/auth";
-import { ensureSeeded } from "@/lib/seed";
-import { offerQuery, shapeOffer, areaMap } from "@/lib/queries";
-import { distanceKm, PLAN_DEFAULTS } from "@/lib/constants";
+import { offers, merchants, categories, cities, areas } from "@/db/schema";
+import { and, eq, lte, gte, gt, lt, isNull, inArray, ilike, or, desc, asc } from "@/db/query";
+import { referenceRows, handle, ok, readBody, ApiError, requireAuth, notify, getSetting } from "@/lib/http";
+import { getSession, getMerchantFor } from "@/lib/auth";
+import { offerQuery, shapeOffer } from "@/lib/queries";
+import { offerOrder } from "@/lib/discovery";
+import { PLAN_DEFAULTS } from "@/lib/constants";
 import { validateOfferBody } from "@/lib/offer-validate";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req) => {
-  await ensureSeeded();
   const sp = req.nextUrl.searchParams;
-  const areasById = await areaMap();
 
   if (sp.get("mine") === "1") {
     const session = requireAuth(await getSession(req), ["MERCHANT"]);
@@ -23,7 +23,7 @@ export const GET = handle(async (req) => {
     const st = sp.get("status");
     if (st && st !== "ALL") conds.push(eq(offers.status, st));
     const rows = await offerQuery().where(and(...conds)).orderBy(desc(offers.createdAt));
-    return ok({ offers: rows.map((r) => shapeOffer(r, areasById[r.mAreaId])) });
+    return ok({ offers: rows.map((r) => shapeOffer(r)) });
   }
 
   const now = new Date();
@@ -32,49 +32,45 @@ export const GET = handle(async (req) => {
     eq(merchants.status, "APPROVED"),
     lte(offers.startsAt, now),
     gte(offers.expiresAt, now),
+    activeSchedule(now),
   ];
-  const city = sp.get("city");
-  if (city) conds.push(eq(cities.slug, city));
-  const cat = sp.get("category");
-  if (cat && cat !== "all") {
-    const allCategories = await db.select().from(categories);
-    const ids = matchingCategoryIds(allCategories, cat);
-    conds.push(ids.length ? or(...ids.map(id => eq(offers.categoryId, id))) : eq(categories.slug, cat));
-  }
+  // Resolve the small reference lists once. Only the merchant affects eligibility per offer.
+  const [cityRows, categoryRows] = await Promise.all([
+    referenceRows("cities", () => db.select().from(cities).orderBy(asc(cities.sortOrder))),
+    referenceRows("categories", () => db.select().from(categories).orderBy(asc(categories.sortOrder))),
+  ]);
+  const city = sp.get("city"), cat = sp.get("category");
+  const byCity = new Map(cityRows.filter(c => !city || c.slug === city).map(c => [c.id, c]));
+  const byCategory = new Map(categoryRows.map(c => [c.id, c]));
+  const categoryIds = cat && cat !== "all" ? matchingCategoryIds(categoryRows, cat) : [...byCategory.keys()];
+  conds.push(inArray(offers.cityId, [...byCity.keys()]), inArray(offers.categoryId, categoryIds));
   const q = (sp.get("q") || "").trim();
   if (q) {
-    const like = `%${q}%`;
-    conds.push(or(ilike(offers.title, like), ilike(merchants.businessName, like), ilike(categories.name, like), ilike(merchants.address, like)));
+    const like = "%"+q+"%";
+    const matches = categoryRows.filter(c => c.name.toLowerCase().includes(q.toLowerCase()));
+    conds.push(or(ilike(offers.title, like), ilike(merchants.businessName, like),
+      inArray(offers.categoryId, matches.map(c => c.id)), ilike(merchants.address, like)));
   }
   if (sp.get("featured") === "1") conds.push(eq(offers.featured, true));
   const dtype = sp.get("dtype");
   if (dtype) conds.push(eq(offers.discountType, dtype));
 
-  let rows = (await offerQuery().where(and(...conds))).map((r) => shapeOffer(r, areasById[r.mAreaId]));
-
-  if (sp.get("featured") === "1") rows = rows.filter((o) => !o.featuredUntil || new Date(o.featuredUntil) > now);
-  if (sp.get("expiring") === "1") rows = rows.filter((o) => new Date(o.expiresAt).getTime() - Date.now() < 5 * 86400000);
-
-  const lat = parseFloat(sp.get("lat")), lng = parseFloat(sp.get("lng"));
-  const hasGeo = !isNaN(lat) && !isNaN(lng);
-  if (hasGeo) rows.forEach((o) => (o.distanceKm = distanceKm(lat, lng, o.merchant.lat, o.merchant.lng)));
-
-  const sort = sp.get("sort") || "new";
-  const pct = (o) => (o.discountType === "PERCENT" ? o.discountValue : o.discountType === "FLAT" ? Math.min(90, o.discountValue / 50) : 50);
-  const sorters = {
-    new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-    popular: (a, b) => b.claimCount - a.claimCount,
-    discount: (a, b) => pct(b) - pct(a),
-    expiring: (a, b) => new Date(a.expiresAt) - new Date(b.expiresAt),
-    featured: (a, b) => (a.featuredOrder || 99) - (b.featuredOrder || 99),
-    nearest: (a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9),
-  };
-  rows.sort(sorters[sort] || sorters.new);
-
-  const page = Math.max(1, parseInt(sp.get("page") || "1"));
-  const limit = Math.min(48, Math.max(1, parseInt(sp.get("limit") || "12")));
-  const total = rows.length;
-  const paged = rows.slice((page - 1) * limit, page * limit);
+  if (sp.get("featured") === "1") conds.push(or(isNull(offers.featuredUntil), gt(offers.featuredUntil, now)));
+  if (sp.get("expiring") === "1") conds.push(lt(offers.expiresAt, new Date(now.getTime() + 5 * 86400000)));
+  const geo = sp.get("lat") ? [Number(sp.get("lat")), Number(sp.get("lng"))] : null;
+  const page = Number(sp.get("page") || 1);
+  const limit = Math.min(48, Number(sp.get("limit") || 12));
+  const [prepare, order] = offerOrder(sp.get("sort"), geo);
+  const { rows, total } = await offerQuery({ discovery: true }).where(and(...conds)).page(page, limit, prepare, order);
+  const areaIds = [...new Set(rows.map(r => r.mAreaId).filter(id => id != null))];
+  const names = areaIds.length ? await db.select({ id: areas.id, name: areas.name }).from(areas).where(inArray(areas.id, areaIds)) : [];
+  const byArea = new Map(names.map(a => [a.id, a.name]));
+  const paged = rows.map(r => {
+    const city = byCity.get(r.cityId), category = byCategory.get(r.catId);
+    const offer = shapeOffer({ ...r, cityName: city.name, citySlug: city.slug, areaName: byArea.get(r.mAreaId),
+      catName: category.name, catSlug: category.slug, catIcon: category.icon });
+    return geo ? { ...offer, distanceKm: r.distanceKm } : offer;
+  });
   return ok({ offers: paged, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 });
 
@@ -89,7 +85,7 @@ export const POST = handle(async (req) => {
   const now = new Date();
   const activeRows = await db.select({ id: offers.id }).from(offers).where(
     and(eq(offers.merchantId, m.id), gte(offers.expiresAt, now), or(eq(offers.status, "APPROVED"), eq(offers.status, "PENDING_REVIEW")))
-  );
+  ).limit(Math.max(1, Number(plan.offerLimit) || 1));
   if (activeRows.length >= plan.offerLimit) {
     throw new ApiError(`Your ${plan.name} plan allows ${plan.offerLimit} active offer${plan.offerLimit > 1 ? "s" : ""}. Upgrade your plan to publish more.`, 403, { code: "PLAN_LIMIT" });
   }

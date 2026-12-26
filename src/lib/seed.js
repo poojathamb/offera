@@ -1,9 +1,29 @@
-import { db } from "@/db";
-import { cities, areas, categories, customers, users, merchants, offers, claims, notifications, subscriptions, settings, auditLogs } from "@/db/schema";
-import { CATEGORY_SEED, PLAN_DEFAULTS } from "./constants";
-import { eq } from "@/db/query";
+import { cities, areas, categories, customers, users, merchants, offers, claims, notifications, subscriptions, settings, auditLogs } from "../db/schema.ts";
+import { CATEGORY_SEED, PLAN_DEFAULTS } from "./constants.js";
+import { eq, or } from "../db/query.ts";
 import { randomUUID } from "node:crypto";
-import { hashPassword } from "./auth";
+import bcrypt from "bcryptjs";
+
+export const cityDefaults = [
+    { name: "Kolhapur", slug: "kolhapur", lat: 16.705, lng: 74.2433, active: true, sortOrder: 1 },
+    { name: "Sangli", slug: "sangli", lat: 16.8524, lng: 74.5815, active: true, sortOrder: 2 },
+    { name: "Pune", slug: "pune", lat: 18.5204, lng: 73.8567, active: true, sortOrder: 3 },
+    { name: "Solapur", slug: "solapur", lat: 17.6599, lng: 75.9064, active: true, sortOrder: 4 },
+    { name: "Satara", slug: "satara", lat: 17.6805, lng: 74.0183, active: true, sortOrder: 5 },
+    { name: "Nashik", slug: "nashik", lat: 19.9975, lng: 73.7898, active: true, sortOrder: 6 },
+    { name: "Belgaum", slug: "belgaum", lat: 15.8497, lng: 74.4977, active: true, sortOrder: 7 },
+    { name: "Mumbai", slug: "mumbai", lat: 19.076, lng: 72.8777, active: false, sortOrder: 8 },
+  ];
+export const areaNames = {
+    kolhapur: ["Shahupuri", "Rajarampuri", "Tarabai Park", "Mahadwar Road", "Rankala", "Nagala Park", "Kawala Naka", "Ujlaiwadi", "Laxmipuri", "Kasba Bawada", "Shiroli", "Gandhinagar", "Bapat Camp", "Mangalwar Peth", "Phulewadi", "Vadgaon", "Pachgaon"],
+    sangli: ["Vishrambag", "Ganpati Peth", "Miraj Road", "Sangli-Miraj Road", "Madhavnagar", "Kupwad", "Dhamni"],
+    pune: ["FC Road", "Shivajinagar", "Kothrud", "Koregaon Park", "Viman Nagar", "Aundh", "Baner", "Hinjewadi", "Deccan", "Camp", "JM Road", "Karve Nagar", "Sadashiv Peth", "Magarpatta", "Wakad", "Kharadi", "Pimpri", "Hadapsar"],
+    solapur: ["Sidheshwar Peth", "Bhada", "Akkalkot Road", "Vijapur Road", "Hotgi Road", "Barshi"],
+    satara: ["Powai Naka", "Satara-Mahabaleshwar Road", "Rajapeth", "Krishnanagar"],
+    nashik: ["College Road", "Panchavati", "Gangapur Road", "Indira Nagar", "Nashik Road"],
+    belgaum: ["Tilakwadi", "Camp", "Nehru Nagar", "Angol", "Shahapur"],
+    mumbai: ["Andheri", "Bandra", "Powai", "Lower Parel"],
+  };
 
 const IMG = {
   // Hotels / hospitality
@@ -83,68 +103,29 @@ const IMG = {
 
 const d = (days, hours = 0) => new Date(Date.now() + days * 86400000 + hours * 3600000);
 
-const g = globalThis;
-
-export async function ensureSeeded() {
-  if (g.__dlSeeded) {
-    const [city, merchant] = await Promise.all([
-      db.select({ id: cities.id }).from(cities).limit(1),
-      db.select({ id: merchants.id }).from(merchants).limit(1),
-    ]);
-    if (city.length > 0 && merchant.length > 0) return g.__dlSeeded;
-    g.__dlSeeded = null;
-  }
-  g.__dlSeeded = (async () => {
-    const existing = await db.select({ id: cities.id }).from(cities).limit(1);
-    if (existing.length > 0) {
-      const legacyCustomers = await db.select().from(users).where(eq(users.role, "CUSTOMER"));
-      for (const legacy of legacyCustomers) {
-        const [current] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, legacy.phone));
-        if (!current) {
-          await db.insert(customers).values({
-            name: legacy.name, email: legacy.email, phone: legacy.phone, passwordHash: legacy.passwordHash,
-            active: legacy.active, status: legacy.status, phoneVerified: legacy.phoneVerified,
-            mustChangePassword: legacy.mustChangePassword, failedLoginAttempts: legacy.failedLoginAttempts,
-            lockedUntil: legacy.lockedUntil, sessionVersion: legacy.sessionVersion,
-            lastLoginAt: legacy.lastLoginAt, createdAt: legacy.createdAt, updatedAt: legacy.updatedAt,
-          });
-        }
-      }
-      return;
+export async function migrateCustomers(db) {
+  const legacyCustomers = await db.select().from(users).where(eq(users.role, "CUSTOMER"));
+  for (const legacy of legacyCustomers) {
+    if (!legacy.phone || !legacy.email || legacy.email.endsWith("@dealora.demo")) continue;
+    const [current] = await db.select({ id: customers.id }).from(customers)
+      .where(or(eq(customers.phone, legacy.phone), eq(customers.email, legacy.email)));
+    if (!current) {
+      await db.insert(customers).values({
+        name: legacy.name, email: legacy.email, phone: legacy.phone, passwordHash: legacy.passwordHash,
+        active: legacy.active, status: legacy.status, phoneVerified: legacy.phoneVerified,
+        mustChangePassword: legacy.mustChangePassword, failedLoginAttempts: legacy.failedLoginAttempts,
+        lockedUntil: legacy.lockedUntil, sessionVersion: legacy.sessionVersion,
+        lastLoginAt: legacy.lastLoginAt, createdAt: legacy.createdAt, updatedAt: legacy.updatedAt,
+      });
     }
-    await seed();
-  })().catch((e) => {
-    g.__dlSeeded = null;
-    console.error("seed failed", e);
-    throw e;
-  });
-  return g.__dlSeeded;
+  }
 }
 
-export async function seed() {
+export async function seed(db) {
   const t0 = Date.now();
-  const cityRows = await db.insert(cities).values([
-    { name: "Kolhapur", slug: "kolhapur", lat: 16.705, lng: 74.2433, active: true, sortOrder: 1 },
-    { name: "Sangli", slug: "sangli", lat: 16.8524, lng: 74.5815, active: true, sortOrder: 2 },
-    { name: "Pune", slug: "pune", lat: 18.5204, lng: 73.8567, active: true, sortOrder: 3 },
-    { name: "Solapur", slug: "solapur", lat: 17.6599, lng: 75.9064, active: true, sortOrder: 4 },
-    { name: "Satara", slug: "satara", lat: 17.6805, lng: 74.0183, active: true, sortOrder: 5 },
-    { name: "Nashik", slug: "nashik", lat: 19.9975, lng: 73.7898, active: true, sortOrder: 6 },
-    { name: "Belgaum", slug: "belgaum", lat: 15.8497, lng: 74.4977, active: true, sortOrder: 7 },
-    { name: "Mumbai", slug: "mumbai", lat: 19.076, lng: 72.8777, active: false, sortOrder: 8 },
-  ]).returning();
+  const cityRows = await db.insert(cities).values(cityDefaults).returning();
   const C = Object.fromEntries(cityRows.map((c) => [c.slug, c.id]));
 
-  const areaNames = {
-    kolhapur: ["Shahupuri", "Rajarampuri", "Tarabai Park", "Mahadwar Road", "Rankala", "Nagala Park", "Kawala Naka", "Ujlaiwadi", "Laxmipuri", "Kasba Bawada", "Shiroli", "Gandhinagar", "Bapat Camp", "Mangalwar Peth", "Phulewadi", "Vadgaon", "Pachgaon"],
-    sangli: ["Vishrambag", "Ganpati Peth", "Miraj Road", "Sangli-Miraj Road", "Madhavnagar", "Kupwad", "Dhamni"],
-    pune: ["FC Road", "Shivajinagar", "Kothrud", "Koregaon Park", "Viman Nagar", "Aundh", "Baner", "Hinjewadi", "Deccan", "Camp", "JM Road", "Karve Nagar", "Sadashiv Peth", "Magarpatta", "Wakad", "Kharadi", "Pimpri", "Hadapsar"],
-    solapur: ["Sidheshwar Peth", "Bhada", "Akkalkot Road", "Vijapur Road", "Hotgi Road", "Barshi"],
-    satara: ["Powai Naka", "Satara-Mahabaleshwar Road", "Rajapeth", "Krishnanagar"],
-    nashik: ["College Road", "Panchavati", "Gangapur Road", "Indira Nagar", "Nashik Road"],
-    belgaum: ["Tilakwadi", "Camp", "Nehru Nagar", "Angol", "Shahapur"],
-    mumbai: ["Andheri", "Bandra", "Powai", "Lower Parel"],
-  };
   const areaRows = await db.insert(areas).values(
     Object.entries(areaNames).flatMap(([slug, names]) => names.map((name) => ({ cityId: C[slug], name })))
   ).returning();
@@ -163,7 +144,7 @@ export async function seed() {
     "deccan","parimal","sagar","deepak","meera","shubham","surbhi","vaibhav","kalika","chaitanya",
     "prasad","anand","navkar","shreenath","jain","riddhi","meenakshi","indian","local","sweet",
   ];
-  const demoPasswordHash = hashPassword(randomUUID());
+  const demoPasswordHash = bcrypt.hashSync(randomUUID(), 12);
   const userRows = await db.insert(users).values([
     {
       name: "Asha Kulkarni", username: "admin", email: "admin@dealora.demo", passwordHash: demoPasswordHash,

@@ -1,3 +1,4 @@
+import { isAllowedImage } from "@/lib/image-policy.mjs";
 import { db } from "@/db";
 import { categories, areas } from "@/db/schema";
 import { eq } from "@/db/query";
@@ -22,7 +23,7 @@ export async function profileChanges(b, merchant) {
   for (const key of ["coverUrl", "logoUrl"]) {
     if (b[key] === undefined) continue;
     const url = str(b[key], { max: 2048, label: "Image URL" });
-    if (url && !/^(https?:\/\/|\/api\/v1\/uploads\?name=)/i.test(url)) throw new ApiError("Choose a valid image.");
+    if (url && !isAllowedImage(url)) throw new ApiError("Choose a valid image.");
     update[key] = url || null;
   }
   if (b.categoryId !== undefined) {

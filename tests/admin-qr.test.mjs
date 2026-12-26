@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import jsQR from "jsqr";
+import { PNG } from "pngjs";
+import { adminAuthenticatorUri, adminEnrollmentQr } from "../src/lib/admin-qr.mjs";
+import { matchingStep, totpAt } from "../src/lib/totp.mjs";
+
+test("admin QR encodes the exact TOTP enrollment used for verification", async () => {
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  const uri = adminAuthenticatorUri("admin+test@example.com", secret);
+  const dataUrl = await adminEnrollmentQr(uri);
+  assert.match(dataUrl, /^data:image\/png;base64,/);
+  const png = PNG.sync.read(Buffer.from(dataUrl.split(",")[1], "base64"));
+  const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+  assert.ok(decoded, "QR should be readable");
+  assert.equal(decoded.data, uri);
+  const parsed = new URL(decoded.data);
+  assert.equal(parsed.protocol, "otpauth:");
+  assert.equal(parsed.hostname, "totp");
+  assert.equal(decodeURIComponent(parsed.pathname), "/OfferA:admin+test@example.com");
+  assert.equal(parsed.searchParams.get("issuer"), "OfferA");
+  assert.equal(parsed.searchParams.get("algorithm"), "SHA1");
+  assert.equal(parsed.searchParams.get("digits"), "6");
+  assert.equal(parsed.searchParams.get("period"), "30");
+  const now = 59000;
+  const code = totpAt(parsed.searchParams.get("secret"), 1);
+  assert.equal(code, "287082");
+  assert.equal(matchingStep(secret, code, now), 1);
+  assert.equal(matchingStep(secret, code, 120000), null);
+});

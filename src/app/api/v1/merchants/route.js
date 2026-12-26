@@ -1,22 +1,24 @@
 import { db } from "@/db";
-import { merchants, categories, cities, areas, offers } from "@/db/schema";
-import { and, eq, gte, lte, ilike, or, sql } from "@/db/query";
+import { merchants, categories, cities, areas } from "@/db/schema";
+import { and, eq, inArray, ilike, or } from "@/db/query";
 import { handle, ok } from "@/lib/http";
-import { ensureSeeded } from "@/lib/seed";
-import { distanceKm } from "@/lib/constants";
+import { distanceExpression } from "@/lib/discovery";
+import { getMongoDb } from "@/db/query";
 
 export const runtime = "nodejs";
 
 export const GET = handle(async (req) => {
-  await ensureSeeded();
   const sp = req.nextUrl.searchParams;
   const conds = [eq(merchants.status, "APPROVED")];
-  if (sp.get("city")) conds.push(eq(cities.slug, sp.get("city")));
+  if (sp.get("city")) {
+    const ids = await db.select({ id: cities.id }).from(cities).where(eq(cities.slug, sp.get("city")));
+    conds.push(inArray(merchants.cityId, ids.map(c => c.id)));
+  }
   if (sp.get("category") && sp.get("category") !== "all") conds.push(eq(categories.slug, sp.get("category")));
   const q = (sp.get("q") || "").trim();
   if (q) conds.push(or(ilike(merchants.businessName, `%${q}%`), ilike(merchants.address, `%${q}%`)));
 
-  const rows = await db
+  const query = db
     .select({
       id: merchants.id, businessName: merchants.businessName, ownerName: merchants.ownerName,
       logoUrl: merchants.logoUrl, coverUrl: merchants.coverUrl, address: merchants.address,
@@ -29,25 +31,40 @@ export const GET = handle(async (req) => {
     .innerJoin(categories, eq(merchants.categoryId, categories.id))
     .innerJoin(cities, eq(merchants.cityId, cities.id))
     .leftJoin(areas, eq(merchants.areaId, areas.id))
-    .where(and(...conds))
-    .limit(200);
+    .where(and(...conds));
 
+  const page = Number(sp.get("page") || 1);
+  const limit = Math.min(200, Number(sp.get("limit") || 200));
   const now = new Date();
-  const counts = await db
-    .select({ merchantId: offers.merchantId, n: sql`count(*)::int` })
-    .from(offers)
-    .where(and(eq(offers.status, "APPROVED"), lte(offers.startsAt, now), gte(offers.expiresAt, now)))
-    .groupBy(offers.merchantId);
-  const byId = Object.fromEntries(counts.map((c) => [c.merchantId, c.n]));
-
-  const lat = parseFloat(sp.get("lat")), lng = parseFloat(sp.get("lng"));
-  let list = rows.map((r) => ({
-    ...r,
-    activeOffers: byId[r.id] || 0,
-    category: { name: r.catName, slug: r.catSlug, icon: r.catIcon },
-    distanceKm: !isNaN(lat) && !isNaN(lng) ? distanceKm(lat, lng, r.lat, r.lng) : null,
+  const geo = Boolean(sp.get("lat"));
+  const lat = Number(sp.get("lat")), lng = Number(sp.get("lng"));
+  const prepare = [];
+  let geoNear;
+  if (geo && process.env.MERCHANT_GEO_INDEX === "true") {
+    const missing = await (await getMongoDb()).collection("merchants").findOne(
+      { status: "APPROVED", geoPoint: null }, { projection: { _id: 1 } }
+    );
+    if (!missing) geoNear = {
+      near: { type: "Point", coordinates: [lng, lat] }, key: "geoPoint",
+      spherical: true,
+    };
+  }
+  const counts = [
+    { $lookup: {
+      from: "offers", localField: "id", foreignField: "merchantId", as: "counts",
+      pipeline: [{ $match: { status: "APPROVED", startsAt: { $lte: now }, expiresAt: { $gte: now } } }, { $count: "n" }],
+    } },
+    { $set: { activeOffers: { $ifNull: [{ $first: "$counts.n" }, 0] } } },
+    { $unset: "counts" },
+  ];
+  if (!geoNear) prepare.push({ $set: { distanceKm: geo ? distanceExpression(lat, lng, "$lat", "$lng") : null } });
+  if (geo) prepare.push({ $set: { rank: { $ifNull: ["$distanceKm", 1e9] } } });
+  else prepare.push(...counts);
+  const order = geo ? { rank: 1, id: 1 } : { activeOffers: -1, id: 1 };
+  // Distance ordering needs offer counts for only the visible page.
+  const { rows, total } = await query.page(page, limit, prepare, order, geoNear, geo ? counts : []);
+  const list = rows.map(({ rank: _rank, ...r }) => ({
+    ...r, category: { name: r.catName, slug: r.catSlug, icon: r.catIcon },
   }));
-  if (!isNaN(lat) && !isNaN(lng)) list.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
-  else list.sort((a, b) => b.activeOffers - a.activeOffers);
-  return ok({ merchants: list });
+  return ok({ merchants: list, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 });
