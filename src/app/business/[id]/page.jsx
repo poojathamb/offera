@@ -41,7 +41,7 @@ export default function BusinessPage() {
           <>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-3xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img {...imageProps(m.coverUrl, 1600, "(max-width: 1200px) 100vw, 1200px")} decoding="async" alt={m.businessName} className="h-52 w-full object-cover sm:h-64" />
+              <img {...imageProps(m.coverUrl || m.propertyPhotos?.[0], 1600, "(max-width: 1200px) 100vw, 1200px")} decoding="async" alt={m.businessName} className="h-52 w-full object-cover sm:h-64" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#14102e]/90 via-[#14102e]/30 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 flex items-end gap-4 p-5 sm:p-7">
                 <BusinessAvatar m={m} size="h-16 w-16 sm:h-20 sm:w-20" text="text-xl" />
@@ -58,6 +58,16 @@ export default function BusinessPage() {
                 </div>
               </div>
             </motion.div>
+            {m.propertyPhotos?.length > (m.coverUrl ? 0 : 1) && (
+              <div className="mt-3 flex gap-2 overflow-x-auto">
+                {m.propertyPhotos.slice(m.coverUrl ? 0 : 1).map((url, i) => (
+                  <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img {...imageProps(url, 240)} alt={m.businessName + " photo " + (i + 1)} loading="lazy" className="h-28 w-40 rounded-xl object-cover" />
+                  </a>
+                ))}
+              </div>
+            )}
 
             <FollowStore key={m.id} id={m.id} initial={data.following} />
             <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">

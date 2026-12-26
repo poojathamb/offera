@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { matchingCategoryIds } from "@/lib/category-dedupe.mjs";
 import { activeSchedule } from "@/lib/active-schedule";
 import { db } from "@/db";
@@ -8,6 +9,18 @@ import { getSession, getMerchantFor } from "@/lib/auth";
 import { offerQuery, shapeOffer } from "@/lib/queries";
 import { offerOrder } from "@/lib/discovery";
 import { PLAN_DEFAULTS } from "@/lib/constants";
+=======
+import { cachedOffers } from "@/lib/offer-cache.mjs";
+import { offerPage } from "@/lib/offer-page.mjs";
+import { db, getMongoDb } from "@/db";
+import { offers } from "@/db/schema";
+import { and, eq, gte, or, desc } from "@/db/query";
+import { handle, ok, readBody, ApiError, requireAuth, notify, getSetting } from "@/lib/http";
+import { getSession, getMerchantFor } from "@/lib/auth";
+import { ensureSeeded } from "@/lib/seed";
+import { offerQuery, offerProjection, shapeOffer, areaMap } from "@/lib/queries";
+import { distanceKm, PLAN_DEFAULTS } from "@/lib/constants";
+>>>>>>> origin/main
 import { validateOfferBody } from "@/lib/offer-validate";
 
 export const runtime = "nodejs";
@@ -22,10 +35,12 @@ export const GET = handle(async (req) => {
     const conds = [eq(offers.merchantId, m.id)];
     const st = sp.get("status");
     if (st && st !== "ALL") conds.push(eq(offers.status, st));
+    const areasById = await areaMap();
     const rows = await offerQuery().where(and(...conds)).orderBy(desc(offers.createdAt));
     return ok({ offers: rows.map((r) => shapeOffer(r)) });
   }
 
+<<<<<<< HEAD
   const now = new Date();
   const conds = [
     eq(offers.status, "APPROVED"),
@@ -72,6 +87,19 @@ export const GET = handle(async (req) => {
     return geo ? { ...offer, distanceKm: r.distanceKm } : offer;
   });
   return ok({ offers: paged, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
+=======
+  const page = await cachedOffers(sp, async () => {
+    const [{ rows, ...pagination }, areas] = await Promise.all([
+      offerPage(await getMongoDb(), sp, offerProjection), areaMap(),
+    ]);
+    return { ...pagination, offers: rows.map(r => shapeOffer(r, areas[r.mAreaId])) };
+  });
+  const lat = parseFloat(sp.get("lat")), lng = parseFloat(sp.get("lng"));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return ok(page);
+  return ok({ ...page, offers: page.offers.map(item => ({
+    ...item, distanceKm: distanceKm(lat, lng, item.merchant.lat, item.merchant.lng),
+  })) });
+>>>>>>> origin/main
 });
 
 export const POST = handle(async (req) => {

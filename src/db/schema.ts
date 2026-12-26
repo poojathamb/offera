@@ -67,7 +67,7 @@ export const customers = defineTable("customers", [
 });
 export const merchants = defineTable("merchants", [
   "id", "userId", "businessName", "ownerName", "phone", "email", "categoryId", "cityId", "areaId",
-  "address", "description", "logoUrl", "coverUrl", "lat", "lng", "status", "verified", "plan", "createdAt", "updatedAt",
+  "address", "description", "logoUrl", "coverUrl", "propertyPhotos", "lat", "lng", "status", "verified", "plan", "createdAt", "updatedAt",
 ], { description: "", status: "PENDING", verified: false, plan: "FREE", createdAt: now, updatedAt: now });
 export const offers = defineTable("offers", [
   "id", "merchantId", "cityId", "categoryId", "title", "description", "discountType", "discountValue", "imageUrl", "photos",

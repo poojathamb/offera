@@ -1,5 +1,11 @@
+<<<<<<< HEAD
 import { adminAllowed, adminResource } from "@/lib/operations.mjs";
 import { clientAddress, roleAllowed } from "@/lib/security-policy.mjs";
+=======
+import { invalidateOffers } from "@/lib/offer-cache.mjs";
+import { retryAfterSeconds } from "@/lib/rate-limit.mjs";
+import { requestAddress, roleAllowed } from "@/lib/security-policy.mjs";
+>>>>>>> origin/main
 import { verifyCsrfToken, csrfBinding } from "@/lib/csrf.mjs";
 import { db } from "@/db";
 import { getMongoDb } from "@/db/query";
@@ -37,6 +43,7 @@ export function handle(fn) {
     let status = 500;
     try {
       await requireCsrf(req);
+<<<<<<< HEAD
       const params = req.nextUrl.searchParams;
       const q = params.get("q") || "";
       if (q.length > 100 || Array.from(q).some(c => c.charCodeAt(0) < 32)) throw new ApiError("Invalid search text.");
@@ -57,6 +64,24 @@ export function handle(fn) {
       status = e instanceof ApiError ? e.status : 500;
       if (e instanceof ApiError) return fail(e.message, e.status, e.extra);
 
+=======
+      const response = await fn(req, ctx);
+      if (response.ok && !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+          /^\/api\/v1\/(admin\/(offers|merchants)|offers|merchants|areas|categories|cities|subscriptions|claims)(\/|$)/.test(req.nextUrl.pathname)) {
+        await invalidateOffers();
+      }
+      return response;
+    } catch (e) {
+      if (e instanceof ApiError) {
+        const response = fail(e.message, e.status, e.extra);
+        if (e.status === 429 && e.extra?.retryAfter) response.headers.set("Retry-After", String(e.extra.retryAfter));
+        return response;
+      }
+      if (e?.name === "MongoWaitQueueTimeoutError" || e?.name === "MongoServerSelectionError") {
+        return fail("Database temporarily unavailable. Please try again shortly.", 503);
+      }
+      console.error("[api]", e);
+>>>>>>> origin/main
       return fail("Something went wrong. Please try again.", 500);
     } finally {
       const durationMs = Math.round(performance.now() - started);
@@ -77,22 +102,13 @@ export async function readBody(req) {
 }
 
 export function clientIp(req) {
-  return clientAddress(req.headers, Number(process.env.TRUSTED_PROXY_HOPS || 0));
+  return requestAddress(req.headers);
 }
 
 export async function rateLimit(key, limit, windowMs) {
-  const now = Date.now();
   const collection = (await getMongoDb()).collection("security_rate_limits");
-  const nowDate = new Date(now);
-  const bucket = await collection.findOneAndUpdate({ _id: key }, [
-    { $set: {
-      count: { $cond: [{ $gt: ["$expiresAt", nowDate] }, { $add: [{ $ifNull: ["$count", 0] }, 1] }, 1] },
-      expiresAt: { $cond: [{ $gt: ["$expiresAt", nowDate] }, "$expiresAt", new Date(now + windowMs)] },
-    } },
-  ], { upsert: true, returnDocument: "after" });
-  const count = bucket?.count || 1;
-  if (count > limit) {
-    const retryAfter = Math.max(1, Math.ceil((new Date(bucket?.expiresAt || now + windowMs).getTime() - now) / 1000));
+  const retryAfter = await retryAfterSeconds(collection, key, limit, windowMs);
+  if (retryAfter) {
     throw new ApiError(`Too many requests. Please try again in ${retryAfter} seconds.`, 429, { retryAfter });
   }
 }

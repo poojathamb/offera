@@ -15,7 +15,7 @@ async function fullMerchant(m) {
     .select({
       id: merchants.id, businessName: merchants.businessName, ownerName: merchants.ownerName,
       phone: merchants.phone, email: merchants.email, address: merchants.address, description: merchants.description,
-      logoUrl: merchants.logoUrl, coverUrl: merchants.coverUrl, lat: merchants.lat, lng: merchants.lng,
+      logoUrl: merchants.logoUrl, coverUrl: merchants.coverUrl, propertyPhotos: merchants.propertyPhotos, lat: merchants.lat, lng: merchants.lng,
       status: merchants.status, verified: merchants.verified, plan: merchants.plan, createdAt: merchants.createdAt,
       categoryId: merchants.categoryId, cityId: merchants.cityId, areaId: merchants.areaId,
       catName: categories.name, catSlug: categories.slug, catIcon: categories.icon,
