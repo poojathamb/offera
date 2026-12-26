@@ -1,4 +1,5 @@
 "use client";
+import { PropertyPhotos, uploadPropertyPhotos } from "@/components/property-photos";
 import { Localized } from "@/components/localized";
 
 import { useState } from "react";
@@ -18,7 +19,7 @@ export default function MerchantProfileForm({ merchant: m, admin = false, onSave
     businessName: m.businessName, description: m.description || "", address: m.address,
     ownerName: m.ownerName || "", email: m.email || "", phone: m.phone || "",
     categoryId: m.categoryId, areaId: m.areaId || "", logoUrl: m.logoUrl || "", coverUrl: m.coverUrl || "",
-    lat: m.lat, lng: m.lng,
+    propertyPhotos: m.propertyPhotos || [], lat: m.lat, lng: m.lng,
   }));
   const set = (k, v) => setF(prev => ({ ...prev, [k]: v }));
 
@@ -26,7 +27,7 @@ export default function MerchantProfileForm({ merchant: m, admin = false, onSave
     event.preventDefault();
     setBusy(true);
     try {
-      const body = { ...f, areaId: f.areaId || null };
+      const body = { ...f, propertyPhotos: await uploadPropertyPhotos(f.propertyPhotos), areaId: f.areaId || null };
       if (admin) body.action = "editProfile";
       await api(admin ? `/admin/merchants/${m.id}` : "/merchants/me", { method: "PATCH", body });
       toast("Business profile updated.");
@@ -63,6 +64,7 @@ export default function MerchantProfileForm({ merchant: m, admin = false, onSave
           </Field>
         </div>
         <ImageUpload label="Logo (optional)" value={f.logoUrl} onChange={(v) => set("logoUrl", v)} />
+        <PropertyPhotos photos={f.propertyPhotos} onChange={photos => set("propertyPhotos", photos)} busy={busy} />
         <ImageUpload label="Cover image" value={f.coverUrl} onChange={(v) => set("coverUrl", v)} />
       </div>
       <div className="space-y-4">

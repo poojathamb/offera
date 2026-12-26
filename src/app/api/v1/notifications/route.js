@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { notifications, merchants, pushTokens } from "@/db/schema";
 import { and, eq, desc, inArray, isNull, or } from "@/db/query";
-import { handle, ok, readBody, ApiError, requireAuth, str, audit, notify, rateLimit, clientIp } from "@/lib/http";
+import { handle, ok, readBody, ApiError, requireAuth, str, audit, notify, rateLimit } from "@/lib/http";
 import { getSession, getMerchantFor } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -46,7 +46,7 @@ export const POST = handle(async (req) => {
   // Push token registration (requires explicit user consent on the client).
   if (b.token) {
     const session = requireAuth(await getSession(req), ["CUSTOMER", "MERCHANT", "ADMIN"]);
-    await rateLimit(`push:${clientIp(req)}`, 10, 60000);
+    await rateLimit(`push:${session.role}:${session.uid}`, 10, 60000);
     await db.insert(pushTokens).values({
       token: String(b.token).slice(0, 500), role: session.role,
       cityId: b.cityId ? Number(b.cityId) : null, merchantId: session.role === "MERCHANT" ? (await getMerchantFor(session))?.id : null,

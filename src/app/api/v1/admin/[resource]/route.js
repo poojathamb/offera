@@ -57,7 +57,7 @@ export const GET = handle(async (req, ctx) => {
         .select({
           id: merchants.id, businessName: merchants.businessName, ownerName: merchants.ownerName, phone: merchants.phone,
           email: merchants.email, address: merchants.address, description: merchants.description, status: merchants.status,
-          verified: merchants.verified, plan: merchants.plan, createdAt: merchants.createdAt, coverUrl: merchants.coverUrl,
+          verified: merchants.verified, plan: merchants.plan, createdAt: merchants.createdAt, coverUrl: merchants.coverUrl, propertyPhotos: merchants.propertyPhotos,
           lat: merchants.lat, lng: merchants.lng, catName: categories.name, cityName: cities.name,
         })
         .from(merchants)

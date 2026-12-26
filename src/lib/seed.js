@@ -86,16 +86,10 @@ const d = (days, hours = 0) => new Date(Date.now() + days * 86400000 + hours * 3
 const g = globalThis;
 
 export async function ensureSeeded() {
-  if (g.__dlSeeded) {
-    const [city, merchant] = await Promise.all([
-      db.select({ id: cities.id }).from(cities).limit(1),
-      db.select({ id: merchants.id }).from(merchants).limit(1),
-    ]);
-    if (city.length > 0 && merchant.length > 0) return g.__dlSeeded;
-    g.__dlSeeded = null;
-  }
+  // Share in-flight setup and reuse successful initialization until process restart.
+  if (g.__dlSeeded) return g.__dlSeeded;
   g.__dlSeeded = (async () => {
-    const existing = await db.select({ id: cities.id }).from(cities).limit(1);
+    const existing = await db.select().from(cities).limit(1);
     if (existing.length > 0) {
       const legacyCustomers = await db.select().from(users).where(eq(users.role, "CUSTOMER"));
       for (const legacy of legacyCustomers) {

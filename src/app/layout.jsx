@@ -1,3 +1,4 @@
+import photoUrls from "@/lib/photo-urls.json";
 import "./globals.css";
 import { VisitProvider } from "@/components/visit-sharing";
 import { AppProvider, Toasts } from "@/components/store";
@@ -17,7 +18,7 @@ export const metadata = {
     description: "Discover and redeem offers from trusted local businesses.",
     siteName: "OfferA",
     type: "website",
-    images: [{ url: "https://images.pexels.com/photos/17223838/pexels-photo-17223838.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200", width: 1200, height: 627 }],
+    images: [{ url: photoUrls["https://images.pexels.com/photos/17223838/pexels-photo-17223838.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200"], width: 1200, height: 627 }],
   },
 };
 

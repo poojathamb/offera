@@ -19,6 +19,16 @@ export async function profileChanges(b, merchant) {
     if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new ApiError("Enter a valid business email.");
     update.email = email || null;
   }
+  if (b.propertyPhotos !== undefined) {
+    const photos = b.propertyPhotos;
+    const cloud = process.env.CLOUDINARY_URL && new URL(process.env.CLOUDINARY_URL).hostname;
+    if (!Array.isArray(photos) || photos.length > 5 || photos.some(url =>
+      typeof url !== "string" || !(/^\/api\/v1\/uploads\?name=[\w-]+\.(jpg|png|webp)$/.test(url) ||
+        (cloud && url.startsWith("https://res.cloudinary.com/" + cloud + "/image/upload/") &&
+          /\/image\/upload\/v\d+\/offera\/[\w-]+\.(jpg|png|webp)$/.test(url)))
+    )) throw new ApiError("Choose up to 5 uploaded property photos.");
+    update.propertyPhotos = photos;
+  }
   for (const key of ["coverUrl", "logoUrl"]) {
     if (b[key] === undefined) continue;
     const url = str(b[key], { max: 2048, label: "Image URL" });

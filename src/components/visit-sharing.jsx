@@ -4,7 +4,7 @@ import { Localized } from "@/components/localized";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { api, useAuth } from "@/lib/client";
-import { nearbyShop } from "@/lib/visit-detection.mjs";
+import { startVisitMonitor } from "@/lib/visit-monitor.mjs";
 import { useApp } from "./store";
 
 const Sharing = createContext(null);
@@ -12,15 +12,16 @@ const Sharing = createContext(null);
 export function VisitProvider({ children }) {
   const [owner, setOwner] = useState(null);
   const shops = useRef(new Map());
+  const monitorRef = useRef(null);
   return (
-    <Sharing.Provider value={{ owner, setOwner, shops }}>
-      {owner && <Monitor owner={owner} stop={setOwner} shops={shops} />}
+    <Sharing.Provider value={{ owner, setOwner, shops, monitorRef }}>
+      {owner && <Monitor owner={owner} stop={setOwner} shops={shops} monitorRef={monitorRef} />}
       {children}
     </Sharing.Provider>
   );
 }
 
-function Monitor({ owner, stop, shops }) {
+function Monitor({ owner, stop, shops, monitorRef }) {
   const { user, loading } = useAuth();
   const { toast } = useApp();
   const pathname = usePathname();
@@ -33,92 +34,29 @@ function Monitor({ owner, stop, shops }) {
       return;
     }
     if (loading) return;
-    const geo = navigator.geolocation;
-    let watch, timer, cycle = 0, generation = 0, current, pending = false, sent = 0;
-    function reset() {
-      current = null;
-      generation++;
-    }
-    function pause() {
-      cycle++;
-      reset();
-      if (watch != null) geo.clearWatch(watch);
-      watch = undefined;
-      clearInterval(timer);
-    }
-    function fail(message) {
-      pause();
-      stop(null);
-      toast(message, "info");
-    }
-    function resume() {
-      pause();
-      if (document.hidden) return;
-      const activeCycle = cycle;
-      let lastReading = 0;
-      const onError = error => {
-        if (activeCycle !== cycle) return;
-        // A stationary watch can time out while fresh one-shot readings still arrive.
-        if (error.code === 3 && Date.now() - lastReading < 60000) return;
-        reset();
-        if (error.code === 1) fail("Location permission denied. Visit sharing stopped.");
-      };
-      async function sample({ coords, timestamp }) {
-        if (activeCycle !== cycle || document.hidden || watch == null || timestamp <= lastReading) return;
-        lastReading = timestamp;
-        const now = Date.now();
-        const point = { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, timestamp };
-        const candidates = [...shops.current.values()].filter(s => now - s.viewedAt < 86400000);
-        const shop = nearbyShop(candidates, point, now);
-        if (!shop || shop.done) return reset();
-        if (current?.id !== shop.id) {
-          reset();
-          current = { id: shop.id, token: shop.token };
-        }
-        if (pending || now - sent < 15000) return;
-        const version = generation;
-        pending = true;
-        sent = now;
-        try {
-          const result = await api("/visits", { method: "POST", body: { token: current.token, ...point } });
-          if (generation !== version) return;
-          if (result.complete) {
-            shop.done = true;
-            reset();
-          } else if (result.reset) reset();
-          else current.token = result.token;
-        } catch {
-          if (generation === version) fail("Visit sharing stopped. Reopen a shop to try again.");
-        } finally {
-          pending = false;
-        }
-      }
-      const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
-      watch = geo.watchPosition(sample, onError, options);
-      // Stationary devices may not emit a movement event for several minutes.
-      timer = setInterval(() => {
-        if (Date.now() - lastReading >= 20000) geo.getCurrentPosition(sample, onError, options);
-      }, 20000);
-    }
-    document.addEventListener("visibilitychange", resume);
-    resume();
+    monitorRef.current = startVisitMonitor(
+      navigator.geolocation, shops.current,
+      body => api("/visits", { method: "POST", body }),
+      message => { stop(null); toast(message, "info"); }
+    );
     return () => {
-      document.removeEventListener("visibilitychange", resume);
-      pause();
+      monitorRef.current.stop();
+      monitorRef.current = null;
     };
-  }, [allowed, loading, shops, stop, toast]);
+  }, [allowed, loading, shops, monitorRef, stop, toast]);
   return null;
 }
 
 export function VisitControls({ shop, visit }) {
-  const { owner, setOwner, shops } = useContext(Sharing);
+  const { owner, setOwner, shops, monitorRef } = useContext(Sharing);
   const { toast } = useApp();
   useEffect(() => {
     if (owner && owner === visit?.uid && shop && (!shops.current.has(shop.id) ||
         visit.viewedAt - shops.current.get(shop.id).viewedAt >= 86400000)) {
       shops.current.set(shop.id, { id: shop.id, lat: shop.lat, lng: shop.lng, ...visit });
+      monitorRef.current?.wake();
     }
-  }, [owner, shops, shop, visit]);
+  }, [owner, shops, monitorRef, shop, visit]);
 
   if (owner) return (
     <div className="flex items-center justify-center gap-4 bg-surface px-4 py-2 text-sm text-ink"><Localized text={"Visit sharing is on"} /><button className="font-bold text-primary underline" onClick={() => setOwner(null)}><Localized text={"Stop sharing"} /></button>

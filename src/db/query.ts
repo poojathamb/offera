@@ -2,19 +2,37 @@ import { MongoClient, type Collection, type Db, type ClientSession } from "mongo
 import type { TableDefinition } from "./schema";
 
 const databaseUrl = process.env.DATABASE_URL || process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/offera";
-const client = new MongoClient(databaseUrl);
-let databasePromise: Promise<Db> | undefined;
+// Next.js route bundles and development reloads share one pool per process.
+type Pool = { client: MongoClient; pending?: Promise<Db> };
+const state = globalThis as typeof globalThis & { offeraPools?: Map<string, Pool> };
+const pools = state.offeraPools ??= new Map<string, Pool>();
+function poolFor(uri: string): Pool {
+  const existing = pools.get(uri);
+  if (existing) return existing;
+  const client = new MongoClient(uri, {
+    maxPoolSize: 10,
+    minPoolSize: 0,
+    maxConnecting: 2,
+    maxIdleTimeMS: 60000,
+    waitQueueTimeoutMS: 5000,
+    serverSelectionTimeoutMS: 10000,
+  });
+  const pool = { client };
+  pools.set(uri, pool);
+  return pool;
+}
 
 async function getDatabase() {
-  databasePromise ??= client.connect().then((connected) => {
+  const pool = poolFor(databaseUrl);
+  pool.pending ??= pool.client.connect().then((connected) => {
     const databaseName = new URL(databaseUrl).pathname.slice(1) || "offera";
     return connected.db(databaseName);
   }).catch((error) => {
     // Let the next request reconnect after a failed initial connection.
-    databasePromise = undefined;
+    pool.pending = undefined;
     throw error;
   });
-  return databasePromise;
+  return pool.pending;
 }
 
 export async function getMongoDb() {
@@ -45,16 +63,48 @@ function resolveConditionValue(value: unknown, row: Record<string, unknown>, joi
     : value;
 }
 
-export const eq = (field: Field, value: unknown): Condition => (row, joined) =>
-  valueFor(field, row, joined) === resolveConditionValue(value, row, joined);
+// Only push down predicates that cannot exclude a matching row. The original
+// predicate still runs for JS semantics, including mixed types and optional joins.
+type Filter = Record<string, unknown>;
+const filters = new WeakMap<Condition, (table: TableDefinition) => Filter | undefined>();
+const joinFields = new WeakMap<Condition, [Field, Field]>();
+function scalar(value: unknown): value is string | number | boolean {
+  return typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
+}
+function filterFor(condition: Condition | undefined, table: TableDefinition) {
+  return condition && filters.get(condition)?.(table);
+}
+
+export function eq(field: Field, value: unknown): Condition {
+  const test: Condition = (row, joined) =>
+    valueFor(field, row, joined) === resolveConditionValue(value, row, joined);
+  if (scalar(value)) {
+    filters.set(test, table => table === field.table ? { [field.key]: value } : undefined);
+  } else if (value && typeof value === "object" && "table" in value && "key" in value) {
+    joinFields.set(test, [field, value as Field]);
+  }
+  return test;
+}
+
+function combine(conditions: Condition[], op: "$and" | "$or"): Condition {
+  const test: Condition = (row, joined) => op === "$and"
+    ? conditions.every(c => c(row, joined)) : conditions.some(c => c(row, joined));
+  filters.set(test, table => {
+    const parts = conditions.map(c => filterFor(c, table)).filter(Boolean);
+    if (!parts.length || (op === "$or" && parts.length !== conditions.length)) return undefined;
+    return parts.length === 1 ? parts[0] : { [op]: parts };
+  });
+  return test;
+}
+export const and = (...conditions: Condition[]) => combine(conditions, "$and");
+export const or = (...conditions: Condition[]) => combine(conditions, "$or");
+
 export const ne = (field: Field, value: unknown): Condition => (row, joined) =>
   valueFor(field, row, joined) !== resolveConditionValue(value, row, joined);
 export const gte = (field: Field, value: unknown): Condition => conditionFor(field, (actual) => (compare(actual, value) ?? -1) >= 0);
 export const lte = (field: Field, value: unknown): Condition => conditionFor(field, (actual) => (compare(actual, value) ?? 1) <= 0);
 export const ilike = (field: Field, value: string): Condition => conditionFor(field, (actual) => new RegExp(value.replace(/%/g, ".*"), "i").test(String(actual ?? "")));
 export const isNull = (field: Field): Condition => conditionFor(field, (value) => value == null);
-export const and = (...conditions: Condition[]): Condition => (row, joined) => conditions.every((condition) => condition(row, joined));
-export const or = (...conditions: Condition[]): Condition => (row, joined) => conditions.some((condition) => condition(row, joined));
 export const inArray = (field: Field, values: unknown[]): Condition => conditionFor(field, (value) => values.includes(value));
 export const asc = (field: Field) => ({ field, direction: 1 as const });
 export const desc = (field: Field) => ({ field, direction: -1 as const });
@@ -109,15 +159,34 @@ class SelectBuilder {
   }
   private async run() {
     if (!this.table) throw new Error("A table is required for select");
-    const baseRows = await (await collection(this.table)).find({}, { session: this.session }).toArray();
+    const cursor = (await collection(this.table)).find(filterFor(this.condition, this.table) ?? {}, { session: this.session });
+    if (!this.condition && !this.sort.length && !this.joins.length && !this.grouped &&
+        !this.projection && this.max && this.max > 0 && Number.isSafeInteger(this.max)) cursor.limit(this.max);
+    const baseRows = await cursor.toArray();
     const joinedRows = baseRows.map((row) => ({ row, joined: { [this.table!.collectionName]: row } }));
     for (const join of this.joins) {
       const joinTable = join.table;
-      const joinRows = await (await collection(joinTable)).find({}, { session: this.session }).toArray();
+      if (!joinedRows.length) break;
+      const fields = joinFields.get(join.condition);
+      const remote = fields?.find(f => f.table === joinTable);
+      const local = fields?.find(f => f.table === this.table);
+      const keys = local ? [...new Set(joinedRows.map(item => item.row[local.key]))] : [];
+      const indexed = remote && local && remote !== local && keys.every(scalar);
+      const query = indexed ? { [remote.key]: { $in: keys } } : {};
+      const joinRows = await (await collection(joinTable)).find(query, { session: this.session }).toArray();
+      const buckets = new Map<unknown, typeof joinRows>();
+      if (indexed) {
+        for (const row of joinRows) {
+          const key = row[remote.key];
+          const bucket = buckets.get(key);
+          if (bucket) bucket.push(row);
+          else buckets.set(key, [row]);
+        }
+      }
       const next: typeof joinedRows = [];
       for (const item of joinedRows) {
         let matched = false;
-        for (const joinRow of joinRows) {
+        for (const joinRow of indexed ? buckets.get(item.row[local.key]) ?? [] : joinRows) {
           const merged = { ...item.joined, [joinTable.collectionName]: joinRow };
           if (join.condition(item.row, merged)) {
             matched = true;
@@ -159,7 +228,7 @@ class MutationBuilder {
   where(condition: Condition) { this.condition = condition; return this; }
   async returning(projection?: Record<string, Field>) {
     const coll = await collection(this.table);
-    const rows = await coll.find({}, { session: this.session }).toArray();
+    const rows = await coll.find(filterFor(this.condition, this.table) ?? {}, { session: this.session }).toArray();
     const matches = rows.filter((row) => !this.condition || this.condition(row, { [this.table.collectionName]: row }));
     if (this.operation === "delete") await coll.deleteMany({ _id: { $in: matches.map((row) => row._id) } }, { session: this.session });
     else for (const row of matches) await coll.updateOne({ _id: row._id }, { $set: this.changes }, { session: this.session });
@@ -208,7 +277,7 @@ function makeDatabase(session?: ClientSession): Database {
     async transaction<T>(callback: (transaction: Database) => Promise<T>) {
       if (session) return callback(makeDatabase(session));
       await getDatabase();
-      const transaction = client.startSession();
+      const transaction = poolFor(databaseUrl).client.startSession();
       try {
         return await transaction.withTransaction(() => callback(makeDatabase(transaction)), {
           readConcern: { level: "snapshot" }, writeConcern: { w: "majority" },
@@ -226,6 +295,7 @@ function makeDatabase(session?: ClientSession): Database {
 export const db = makeDatabase();
 
 export async function closeMongoConnection() {
-  await client.close();
-  databasePromise = undefined;
+  const pool = pools.get(databaseUrl);
+  pools.delete(databaseUrl);
+  await pool?.client.close();
 }

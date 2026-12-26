@@ -3,7 +3,7 @@
 import { imageProps } from "@/lib/image-delivery.mjs";
 import { Localized } from "@/components/localized";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 
@@ -89,6 +89,7 @@ export default function HomePage() {
 
   const [filterOpen, setFilterOpen] = useState(false);
 
+  const more = useRef(null);
   const [page, setPage] = useState(1);
 
   const [accum, setAccum] = useState([]);
@@ -107,12 +108,9 @@ export default function HomePage() {
 
 
 
-  const filterKey = `${city.slug}|${cat}|${dq}|${sort}|${dtype}|${expiring}|${location?.lat}`;
-
-  const filteredPath = `/offers?city=${city.slug}&category=${cat}&q=${encodeURIComponent(dq)}&sort=${sort}&dtype=${dtype}${expiring ? "&expiring=1" : ""}&page=${page}&limit=9${geo}`;
-
-  const filtered = useFetch(filteredPath, [filterKey, page]);
-
+  const filterKey = `/offers?city=${city.slug}&category=${cat}&q=${encodeURIComponent(dq)}&sort=${sort}&dtype=${dtype}${expiring ? "&expiring=1" : ""}&limit=9${geo}`;
+  const filteredPath = `${filterKey}&page=${page}`;
+  const filtered = useFetch(filteredPath);
   const currentResults = filtered.dataPath === filteredPath ? filtered.data : null;
 
 
@@ -136,6 +134,25 @@ export default function HomePage() {
   }, [currentResults]);
 
 
+
+  useEffect(() => {
+    if (!more.current || !currentResults || filtered.loading || filtered.error || !window.IntersectionObserver) return;
+    if (!accum.some(item => item.id === currentResults.offers.at(-1)?.id)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setPage(page + 1);
+    });
+    observer.observe(more.current);
+    return () => observer.disconnect();
+  }, [accum, currentResults, filtered.loading, filtered.error, page]);
+
+  const loadMore = (filtered.error || (currentResults && page < currentResults.pages)) && (
+    <div className="mt-5 text-center">
+      <button ref={more} className="btn-outline" disabled={filtered.loading}
+        onClick={() => filtered.error ? filtered.reload() : setPage(page + 1)}>
+        {filtered.error ? "Try again" : `Load more offers (${Math.max(0, currentResults.total - accum.length)} left)`}
+      </button>
+    </div>
+  );
 
   const bestDeals = useMemo(() => {
 
@@ -310,19 +327,7 @@ export default function HomePage() {
 
               emptyAction={<button className="btn-outline btn-sm" onClick={() => { setQ(""); setCat("all"); setDtype(""); setExpiring(false); setSort("new"); }}>{<Localized text={"Clear all filters"} />}</button>} />
 
-            {currentResults && page < currentResults.pages && (
-
-              <div className="mt-5 text-center">
-
-                <button className="btn-outline" onClick={() => setPage(page + 1)} disabled={filtered.loading}>
-
-                  {filtered.loading ? <Localized text={"Loading…"} /> : `Load more offers (${currentResults.total - accum.length} left)`}
-
-                </button>
-
-              </div>
-
-            )}
+            {loadMore}
 
           </div>
 
@@ -446,19 +451,7 @@ export default function HomePage() {
 
               emptyAction={<button className="btn-outline btn-sm" onClick={() => { setQ(""); setCat("all"); setDtype(""); setExpiring(false); setSort("new"); }}>{<Localized text={"Clear all filters"} />}</button>} />
 
-            {currentResults && page < currentResults.pages && (
-
-              <div className="mt-5 text-center">
-
-                <button className="btn-outline" onClick={() => setPage(page + 1)} disabled={filtered.loading}>
-
-                  {filtered.loading ? <Localized text={"Loading…"} /> : `Load more offers (${currentResults.total - accum.length} left)`}
-
-                </button>
-
-              </div>
-
-            )}
+            {loadMore}
 
           </div>
 
@@ -537,7 +530,6 @@ export default function HomePage() {
                   <Link key={o.id} href={`/offer/${o.id}`} className="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-paper">
 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-
                     <img {...imageProps(o.imageUrl, 48)} decoding="async" alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
 
                     <div className="min-w-0 flex-1">
